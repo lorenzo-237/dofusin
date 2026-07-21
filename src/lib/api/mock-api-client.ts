@@ -193,6 +193,13 @@ export class MockApiClient implements ApiClient {
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
     this.assertOwnedCharacter(db, userId, id)
+    const linkedJobs = db.jobs.filter((j) => j.characterId === id)
+    if (linkedJobs.length > 0) {
+      throw new ApiError(
+        `Ce personnage est lié au(x) métier(s) ${linkedJobs.map((j) => j.job).join(", ")}. Réassigne-les à un autre personnage avant de le supprimer.`,
+        409
+      )
+    }
     db.characters = db.characters.filter((c) => c.id !== id)
     db.availabilities = db.availabilities.filter((a) => a.characterId !== id)
     saveDb(db)

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
+import { toast } from "sonner"
 
 import { CharacterForm } from "@/components/characters/character-form"
 import { CharacterList } from "@/components/characters/character-list"
@@ -13,6 +14,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { useAuth } from "@/context/auth-context"
+import { ApiError } from "@/lib/api/api-client"
 import { getLastServer, setLastServer } from "@/lib/last-selection-store"
 import type { Character, CharacterInput } from "@/lib/types"
 
@@ -65,10 +67,18 @@ function CharactersScreen() {
   }
 
   const handleDelete = async (character: Character) => {
-    await deleteCharacter(character.id)
-    setEditingCharacter((current) =>
-      current?.id === character.id ? null : current
-    )
+    try {
+      await deleteCharacter(character.id)
+      setEditingCharacter((current) =>
+        current?.id === character.id ? null : current
+      )
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de supprimer ce personnage, réessaie."
+      )
+    }
   }
 
   return (
