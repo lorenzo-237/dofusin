@@ -23,6 +23,7 @@ import type {
   User,
 } from "@/lib/types"
 import { showNotificationPopup } from "@/lib/notification-window"
+import { onAccountBlocked } from "@/lib/account-blocked"
 import { onSessionExpired } from "@/lib/session-expiry"
 import { connectWs, disconnectWs, onWsEvent } from "@/lib/ws-client"
 
@@ -460,6 +461,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // silently fails until the user manually logs out.
   React.useEffect(() => {
     return onSessionExpired(() => handleSessionExpiredRef.current())
+  }, [])
+
+  // Same treatment as an expired session (logout + toast + redirect) —
+  // fired by http-api-client.ts when an authenticated request comes back
+  // 403, which requireAuth (dofusin-api) only ever returns for a blocked
+  // account.
+  const handleAccountBlockedRef = React.useRef(() => {})
+  React.useEffect(() => {
+    handleAccountBlockedRef.current = () => {
+      logout()
+      toast.error("Ton compte a été bloqué.")
+      void navigate({ to: "/login" })
+    }
+  }, [logout, navigate])
+
+  React.useEffect(() => {
+    return onAccountBlocked(() => handleAccountBlockedRef.current())
   }, [])
 
   const requireToken = React.useCallback(() => {

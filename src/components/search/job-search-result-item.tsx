@@ -24,6 +24,12 @@ export function JobSearchResultItem({ result }: JobSearchResultItemProps) {
             >
               Niv. {result.level}
             </Badge>
+            <Badge
+              variant="secondary"
+              className="h-5 rounded-full px-2 text-[11px] font-bold"
+            >
+              {result.xp} xp
+            </Badge>
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
             {result.characterName} · N{result.characterLevel}

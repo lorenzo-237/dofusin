@@ -15,7 +15,7 @@ import type {
   JobInput,
   JobSearchFilters,
   JobSearchResult,
-  LeaderboardEntry,
+  LeaderboardPage,
   Profile,
   SearchFilters,
 } from "@/lib/types"
@@ -134,9 +134,15 @@ export interface ApiClient {
     reason: string
   ): Promise<HelpRequest>
 
-  // "Classement" screen — every account, sorted by xp desc.
-  getLeaderboard(token: string): Promise<LeaderboardEntry[]>
+  // "Classement" screen — every account, sorted by xp desc, paginated
+  // 100/page (page defaults to 1 if omitted).
+  getLeaderboard(token: string, page?: number): Promise<LeaderboardPage>
 
   // "Profil" screen — the current user's own extended view (see Profile).
   getProfile(token: string): Promise<Profile>
+
+  // Free-text contact form (Paramètres screen) — read only via the admin
+  // dashboard (dofusin-api's public/admin/dashboard.html), no in-app
+  // reading/reply flow.
+  sendFeedback(token: string, message: string): Promise<void>
 }

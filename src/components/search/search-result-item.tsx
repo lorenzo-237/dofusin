@@ -24,6 +24,12 @@ export function SearchResultItem({ result }: SearchResultItemProps) {
             <Badge className="h-5 rounded-full px-2 text-[11px] font-bold">
               Niv. {result.level}
             </Badge>
+            <Badge
+              variant="secondary"
+              className="h-5 rounded-full px-2 text-[11px] font-bold"
+            >
+              {result.xp} xp
+            </Badge>
           </div>
           {sortedJobs.length > 0 ? (
             <div className="mt-1 flex flex-wrap items-center gap-1">

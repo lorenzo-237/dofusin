@@ -1,5 +1,6 @@
 import type { ApiClient } from "@/lib/api/api-client"
 import { ApiError } from "@/lib/api/api-client"
+import { notifyAccountBlocked } from "@/lib/account-blocked"
 import { getSession } from "@/lib/auth-store"
 import { notifySessionExpired } from "@/lib/session-expiry"
 import type {
@@ -19,7 +20,7 @@ import type {
   JobInput,
   JobSearchFilters,
   JobSearchResult,
-  LeaderboardEntry,
+  LeaderboardPage,
   Profile,
   SearchFilters,
 } from "@/lib/types"
@@ -59,6 +60,12 @@ async function request<T>(
     // every other 401 already in flight sees session === null and skips).
     if (response.status === 401 && options.token && getSession()) {
       notifySessionExpired()
+    }
+    // requireAuth (dofusin-api) only ever returns 403 for a blocked
+    // account — same guard as above, so a burst of parallel requests only
+    // triggers the logout+redirect once.
+    if (response.status === 403 && options.token && getSession()) {
+      notifyAccountBlocked()
     }
     const message = await response
       .json()
@@ -316,11 +323,17 @@ export class HttpApiClient implements ApiClient {
     })
   }
 
-  getLeaderboard(token: string): Promise<LeaderboardEntry[]> {
-    return request<LeaderboardEntry[]>("/users/leaderboard", { token })
+  getLeaderboard(token: string, page = 1): Promise<LeaderboardPage> {
+    return request<LeaderboardPage>(`/users/leaderboard?page=${page}`, {
+      token,
+    })
   }
 
   getProfile(token: string): Promise<Profile> {
     return request<Profile>("/users/me", { token })
+  }
+
+  async sendFeedback(token: string, message: string): Promise<void> {
+    await request("/feedback", { method: "POST", token, body: { message } })
   }
 }

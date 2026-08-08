@@ -63,6 +63,7 @@ export function MyHelpRequestCard({ request }: MyHelpRequestCardProps) {
             characterName={request.helperCharacterName}
             characterClass={request.helperCharacterClass}
             characterLevel={request.helperCharacterLevel}
+            xp={request.helperXp}
             jobName={request.helperJobName}
             jobLevel={request.helperJobLevel}
           />

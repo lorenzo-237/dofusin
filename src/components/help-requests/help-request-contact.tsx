@@ -9,6 +9,9 @@ interface HelpRequestContactProps {
   characterName: string | null
   characterClass?: string | null
   characterLevel?: number | null
+  // Account xp — same reliability signal shown in search results (see
+  // HelperSearchResult.xp). Omitted for "Moi" (no point badging yourself).
+  xp?: number | null
   jobName?: string | null
   jobLevel?: number | null
 }
@@ -25,6 +28,7 @@ export function HelpRequestContact({
   characterName,
   characterClass,
   characterLevel,
+  xp,
   jobName,
   jobLevel,
 }: HelpRequestContactProps) {
@@ -43,6 +47,14 @@ export function HelpRequestContact({
         {characterLevel ? (
           <Badge className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold">
             Niv. {characterLevel}
+          </Badge>
+        ) : null}
+        {xp != null ? (
+          <Badge
+            variant="secondary"
+            className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold"
+          >
+            {xp} xp
           </Badge>
         ) : null}
         {jobName ? (

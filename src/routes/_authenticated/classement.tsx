@@ -2,9 +2,10 @@ import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { UserRound } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
 import { getApiClient } from "@/lib/api"
-import type { LeaderboardEntry } from "@/lib/types"
+import type { LeaderboardPage } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/_authenticated/classement")({
@@ -12,22 +13,31 @@ export const Route = createFileRoute("/_authenticated/classement")({
   component: ClassementScreen,
 })
 
+const EMPTY_PAGE: LeaderboardPage = {
+  items: [],
+  page: 1,
+  pageSize: 100,
+  total: 0,
+  totalPages: 1,
+}
+
 function ClassementScreen() {
   const { user, token } = useAuth()
-  const [entries, setEntries] = React.useState<LeaderboardEntry[]>([])
+  const [page, setPage] = React.useState(1)
+  const [leaderboard, setLeaderboard] = React.useState<LeaderboardPage>(EMPTY_PAGE)
   const [isPending, startTransition] = React.useTransition()
 
   React.useEffect(() => {
     if (!token) return
     let cancelled = false
     startTransition(async () => {
-      const next = await getApiClient().getLeaderboard(token)
-      if (!cancelled) setEntries(next)
+      const next = await getApiClient().getLeaderboard(token, page)
+      if (!cancelled) setLeaderboard(next)
     })
     return () => {
       cancelled = true
     }
-  }, [token, startTransition])
+  }, [token, page, startTransition])
 
   if (isPending) {
     return (
@@ -39,7 +49,7 @@ function ClassementScreen() {
 
   return (
     <div className="flex flex-col gap-2 pt-1">
-      {entries.map((entry, index) => (
+      {leaderboard.items.map((entry, index) => (
         <div
           key={entry.id}
           className={cn(
@@ -49,8 +59,8 @@ function ClassementScreen() {
               : "border-border bg-card"
           )}
         >
-          <span className="w-5 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground">
-            {index + 1}
+          <span className="w-8 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground">
+            {(leaderboard.page - 1) * leaderboard.pageSize + index + 1}
           </span>
 
           {entry.avatarUrl ? (
@@ -75,6 +85,32 @@ function ClassementScreen() {
           </div>
         </div>
       ))}
+
+      {leaderboard.totalPages > 1 ? (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={leaderboard.page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+            className="h-auto rounded-xl py-2 text-xs font-bold"
+          >
+            Précédent
+          </Button>
+          <span className="text-[13px] text-muted-foreground">
+            Page {leaderboard.page} / {leaderboard.totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={leaderboard.page >= leaderboard.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="h-auto rounded-xl py-2 text-xs font-bold"
+          >
+            Suivant
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

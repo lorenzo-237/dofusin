@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { HelpRequestTargetBadge } from "@/components/help-requests/help-request-target-badge"
 import { CharacterCheckboxGroup } from "@/components/shared/character-checkbox-group"
 import { ClassIcon } from "@/components/shared/class-avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api"
@@ -108,9 +109,17 @@ export function IncomingHelpRequestCard({
           characterClass={request.requesterCharacterClass}
           className="size-9"
         />
-        <div>
-          <div className="text-sm font-bold">
-            {request.requesterCharacterName}
+        <div className="flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-bold">
+              {request.requesterCharacterName}
+            </span>
+            <Badge
+              variant="secondary"
+              className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold"
+            >
+              {request.requesterXp} xp
+            </Badge>
           </div>
           <div className="text-[11px] text-muted-foreground">
             Niv. {request.requesterCharacterLevel} · cherche de l'aide

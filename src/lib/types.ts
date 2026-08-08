@@ -86,6 +86,9 @@ export interface HelperSearchResult {
   server: string
   class: string
   level: number
+  // The account's xp (see LeaderboardEntry) — shown alongside the result so
+  // a searcher can gauge reliability at a glance before contacting someone.
+  xp: number
   price: number
   jobs: HelperJobLevel[]
 }
@@ -104,6 +107,8 @@ export interface JobSearchResult {
   id: string
   job: string
   level: number
+  // Same reliability signal as HelperSearchResult.xp.
+  xp: number
   price: number
   server: string
   characterName: string
@@ -148,6 +153,9 @@ export interface HelpRequest {
   requesterCharacterName: string
   requesterCharacterClass: string
   requesterCharacterLevel: number
+  // The requester's account xp — same reliability signal shown in search
+  // (see HelperSearchResult.xp).
+  requesterXp: number
   status: HelpRequestStatus
   helperId: string | null
   helperCharacterId: string | null
@@ -156,12 +164,15 @@ export interface HelpRequest {
   // is set for character-type accepts; helperJobName/Level (plus
   // helperCharacterName, resolved from the job's own representative
   // character) for job-type accepts — helperCharacterClass/Level stay null
-  // in that case since a Job has no class of its own.
+  // in that case since a Job has no class of its own. helperCharacterLevel/
+  // helperJobLevel are frozen at accept time server-side (helperLevelAtAccept)
+  // rather than read live, so they don't silently change afterward.
   helperCharacterName: string | null
   helperCharacterClass: string | null
   helperCharacterLevel: number | null
   helperJobName: string | null
   helperJobLevel: number | null
+  helperXp: number | null
   acceptedAt: string | null
   disputeReason: string | null
   resolvedAt: string | null
@@ -207,6 +218,17 @@ export interface LeaderboardEntry {
   username: string
   avatarUrl: string | null
   xp: number
+}
+
+// Offset-paginated (not cursor, unlike HelpRequestPage) — xp changes rarely
+// enough that a growing account list doesn't meaningfully shift pages
+// between two loads, so a simple page number is enough.
+export interface LeaderboardPage {
+  items: LeaderboardEntry[]
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
 }
 
 // "Profil" screen — same account fields as LeaderboardEntry plus what only

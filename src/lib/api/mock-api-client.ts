@@ -19,7 +19,7 @@ import type {
   JobInput,
   JobSearchFilters,
   JobSearchResult,
-  LeaderboardEntry,
+  LeaderboardPage,
   Profile,
   SearchFilters,
   User,
@@ -457,6 +457,11 @@ export class MockApiClient implements ApiClient {
           server: character.server,
           class: character.class,
           level: character.level,
+          // No per-account xp tracked in this mock DB (same limitation as
+          // getLeaderboard below) — the pool entries in mock-data.ts carry
+          // plausible values, this live one (the session's own character)
+          // just shows 0.
+          xp: 0,
           price: a.free ? 0 : Number(a.price) || 0,
           jobs,
         } satisfies HelperSearchResult
@@ -491,6 +496,8 @@ export class MockApiClient implements ApiClient {
           id: job.id,
           job: job.job,
           level: job.level,
+          // Same 0-xp mock limitation as searchHelpers above.
+          xp: 0,
           price: a.free ? 0 : Number(a.price) || 0,
           server: job.server,
           characterName: character.name,
@@ -536,6 +543,8 @@ export class MockApiClient implements ApiClient {
       requesterCharacterName: requesterCharacter.name,
       requesterCharacterClass: requesterCharacter.class,
       requesterCharacterLevel: requesterCharacter.level,
+      // Same 0-xp mock limitation as searchHelpers/getLeaderboard.
+      requesterXp: 0,
       status: "OPEN",
       helperId: null,
       helperCharacterId: null,
@@ -545,6 +554,7 @@ export class MockApiClient implements ApiClient {
       helperCharacterLevel: null,
       helperJobName: null,
       helperJobLevel: null,
+      helperXp: null,
       acceptedAt: null,
       disputeReason: null,
       resolvedAt: null,
@@ -638,6 +648,8 @@ export class MockApiClient implements ApiClient {
 
     helpRequest.status = "ACCEPTED"
     helpRequest.helperId = userId
+    // Same 0-xp mock limitation as createHelpRequest's requesterXp.
+    helpRequest.helperXp = 0
     helpRequest.acceptedAt = new Date().toISOString()
 
     saveDb(db)
@@ -730,16 +742,23 @@ export class MockApiClient implements ApiClient {
 
   // Same single-mock-account limitation as getIncomingHelpRequests/
   // getAcceptedHelpRequests above: with only one account, and no local xp
-  // counter in this mock DB, this always comes back as one entry at 0 xp.
-  async getLeaderboard(token: string): Promise<LeaderboardEntry[]> {
+  // counter in this mock DB, this always comes back as one entry at 0 xp,
+  // always on page 1.
+  async getLeaderboard(token: string): Promise<LeaderboardPage> {
     await delay()
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
     const user = db.users.find((u) => u.id === userId)
     if (!user) throw new ApiError("Utilisateur introuvable.", 404)
-    return [
-      { id: user.id, username: user.username, avatarUrl: user.avatarUrl ?? null, xp: 0 },
-    ]
+    return {
+      items: [
+        { id: user.id, username: user.username, avatarUrl: user.avatarUrl ?? null, xp: 0 },
+      ],
+      page: 1,
+      pageSize: 100,
+      total: 1,
+      totalPages: 1,
+    }
   }
 
   // Same 0-xp, single-account limitation as getLeaderboard — always rank #1
@@ -759,5 +778,13 @@ export class MockApiClient implements ApiClient {
       createdAt: MOCK_ACCOUNT_CREATED_AT,
       rank: 1,
     }
+  }
+
+  // Read only via the admin dashboard (not part of this mock) — nothing to
+  // persist here, just simulate the round-trip.
+  async sendFeedback(token: string): Promise<void> {
+    await delay()
+    const db = loadDb()
+    this.resolveUserId(db, token)
   }
 }

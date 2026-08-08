@@ -1,6 +1,12 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
+import { toast } from "sonner"
 
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/context/auth-context"
+import { ApiError } from "@/lib/api/api-client"
+import { getApiClient } from "@/lib/api"
 import {
   getMinimizeBehavior,
   setMinimizeBehavior,
@@ -33,13 +39,32 @@ const MINIMIZE_OPTIONS: {
 ]
 
 function SettingsScreen() {
+  const { token } = useAuth()
   const [behavior, setBehavior] = React.useState<MinimizeBehavior>(() =>
     getMinimizeBehavior()
   )
+  const [feedbackMessage, setFeedbackMessage] = React.useState("")
+  const [isSending, setIsSending] = React.useState(false)
 
   const handleChange = (value: MinimizeBehavior) => {
     setBehavior(value)
     setMinimizeBehavior(value)
+  }
+
+  const handleSendFeedback = async () => {
+    if (!token || !feedbackMessage.trim()) return
+    setIsSending(true)
+    try {
+      await getApiClient().sendFeedback(token, feedbackMessage.trim())
+      toast.success("Merci, ton message a été envoyé !")
+      setFeedbackMessage("")
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Impossible d'envoyer le message, réessaie."
+      )
+    } finally {
+      setIsSending(false)
+    }
   }
 
   return (
@@ -47,7 +72,7 @@ function SettingsScreen() {
       <div className="mb-2.5 font-heading text-[15px] font-bold">
         Bouton réduire
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="mb-6 flex flex-col gap-2.5">
         {MINIMIZE_OPTIONS.map((option) => {
           const isSelected = behavior === option.value
           return (
@@ -78,6 +103,27 @@ function SettingsScreen() {
           )
         })}
       </div>
+
+      <div className="mb-2.5 font-heading text-[15px] font-bold">
+        Nous contacter
+      </div>
+      <div className="mb-2.5 text-[13px] text-muted-foreground">
+        Un bug, une idée, un souci avec un autre joueur ? Écris-nous.
+      </div>
+      <Textarea
+        value={feedbackMessage}
+        onChange={(e) => setFeedbackMessage(e.target.value)}
+        placeholder="Ton message..."
+        className="mb-2.5 min-h-24"
+        maxLength={2000}
+      />
+      <Button
+        onClick={handleSendFeedback}
+        disabled={isSending || !feedbackMessage.trim()}
+        className="h-auto w-full rounded-xl py-3 font-bold"
+      >
+        Envoyer
+      </Button>
     </div>
   )
 }
