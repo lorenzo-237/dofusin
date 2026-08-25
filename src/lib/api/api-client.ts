@@ -6,6 +6,8 @@ import type {
   CharacterInput,
   HelperSearchResult,
   HelpRequest,
+  HelpRequestAcceptanceView,
+  HelpRequestAcceptancePage,
   HelpRequestInput,
   HelpRequestPage,
   HelpRequestResponder,
@@ -111,28 +113,37 @@ export interface ApiClient {
   // Cursor-paginated (see HelpRequestPage) — cursor omitted fetches the
   // first page.
   getMyHelpRequests(token: string, cursor?: string): Promise<HelpRequestPage>
-  // Symmetric to getMyHelpRequests but from the helper's side — catch-up
+  // Symmetric to getMyHelpRequests but from the helper's side — one row per
+  // acceptance (not per request, since a request can have several), catch-up
   // for help-request:resolved if I was offline when it got validated/disputed.
   getAcceptedHelpRequests(
     token: string,
     cursor?: string
-  ): Promise<HelpRequestPage>
+  ): Promise<HelpRequestAcceptancePage>
+  // Returns the newly created acceptance (not the whole request) — ready to
+  // prepend to the caller's own accepted list.
   acceptHelpRequest(
     token: string,
     id: string,
     responder: HelpRequestResponder
-  ): Promise<HelpRequest>
+  ): Promise<HelpRequestAcceptanceView>
   declineHelpRequestAndGoUnavailable(
     token: string,
     id: string,
     responder: HelpRequestResponder
   ): Promise<void>
-  validateHelpRequest(token: string, id: string): Promise<HelpRequest>
+  // id here is the acceptance's own id (not the request's) — multiple
+  // helpers can accept the same request, each validated/disputed
+  // independently.
+  validateHelpRequest(
+    token: string,
+    acceptanceId: string
+  ): Promise<HelpRequestAcceptanceView>
   disputeHelpRequest(
     token: string,
-    id: string,
+    acceptanceId: string,
     reason: string
-  ): Promise<HelpRequest>
+  ): Promise<HelpRequestAcceptanceView>
 
   // "Classement" screen — every account, sorted by xp desc, paginated
   // 100/page (page defaults to 1 if omitted).
@@ -141,8 +152,7 @@ export interface ApiClient {
   // "Profil" screen — the current user's own extended view (see Profile).
   getProfile(token: string): Promise<Profile>
 
-  // Free-text contact form (Paramètres screen) — read only via the admin
-  // dashboard (dofusin-api's public/admin/dashboard.html), no in-app
-  // reading/reply flow.
+  // Free-text contact form (Paramètres screen) — read only via dofusin-page's
+  // /admin dashboard, no in-app reading/reply flow.
   sendFeedback(token: string, message: string): Promise<void>
 }

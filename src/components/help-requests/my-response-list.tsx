@@ -4,11 +4,11 @@ import { ChevronDown, HandHeart } from "lucide-react"
 import { AcceptedHelpRequestCard } from "@/components/help-requests/accepted-help-request-card"
 import { MyHelpRequestCard } from "@/components/help-requests/my-help-request-card"
 import { cn } from "@/lib/utils"
-import type { HelpRequest } from "@/lib/types"
+import type { HelpRequest, HelpRequestAcceptanceView } from "@/lib/types"
 
 interface MyResponseListProps {
   myHelpRequests: HelpRequest[]
-  acceptedHelpRequests: HelpRequest[]
+  acceptedHelpRequests: HelpRequestAcceptanceView[]
   myHelpRequestsHasMore: boolean
   acceptedHelpRequestsHasMore: boolean
   isLoadingMoreMyHelpRequests: boolean
@@ -24,17 +24,30 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "aides", label: "Aides" },
 ]
 
-function isActive(request: HelpRequest): boolean {
-  return request.status === "OPEN" || request.status === "ACCEPTED"
+// Still something to do: room for more acceptances, or an already-accepted
+// helper still awaiting validation/dispute.
+function isRequestActive(request: HelpRequest): boolean {
+  return (
+    request.status === "OPEN" &&
+    (request.slotsRemaining > 0 ||
+      request.acceptances.some((a) => a.status === "ACCEPTED"))
+  )
+}
+
+// Simpler than the requester side — this row IS my one acceptance, so its
+// own status already says everything (no parent request status to reason
+// about).
+function isAcceptanceActive(acceptance: HelpRequestAcceptanceView): boolean {
+  return acceptance.status === "ACCEPTED"
 }
 
 /**
  * Split by role (toggle, not a merged/sorted list) and by state — demandes
  * and aides can each pile up over time, and mixing them into one
  * chronological list made it hard to tell which was which at a glance.
- * Resolved requests (VALIDATED/DISPUTED/EXPIRED) go under a collapsed
- * "Historique" section so the list doesn't just keep growing forever —
- * only what still needs attention (OPEN/ACCEPTED) stays always visible.
+ * Resolved requests/acceptances go under a collapsed "Historique" section so
+ * the list doesn't just keep growing forever — only what still needs
+ * attention stays always visible.
  */
 export function MyResponseList({
   myHelpRequests,
@@ -59,16 +72,6 @@ export function MyResponseList({
       </div>
     )
   }
-
-  const items = role === "demandes" ? myHelpRequests : acceptedHelpRequests
-  const active = items.filter(isActive)
-  const resolved = items.filter((r) => !isActive(r))
-  const CardComponent = role === "demandes" ? MyHelpRequestCard : AcceptedHelpRequestCard
-  const hasMore = role === "demandes" ? myHelpRequestsHasMore : acceptedHelpRequestsHasMore
-  const isLoadingMore =
-    role === "demandes" ? isLoadingMoreMyHelpRequests : isLoadingMoreAcceptedHelpRequests
-  const onLoadMore =
-    role === "demandes" ? onLoadMoreMyHelpRequests : onLoadMoreAcceptedHelpRequests
 
   return (
     <div className="flex flex-col gap-3">
@@ -99,58 +102,116 @@ export function MyResponseList({
         })}
       </div>
 
-      {items.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-muted-foreground">
-          {role === "demandes"
-            ? "Aucune demande pour l'instant."
-            : "Aucune aide pour l'instant."}
-        </p>
+      {role === "demandes" ? (
+        <RoleSection
+          items={myHelpRequests}
+          isActive={isRequestActive}
+          CardComponent={MyHelpRequestCard}
+          hasMore={myHelpRequestsHasMore}
+          isLoadingMore={isLoadingMoreMyHelpRequests}
+          onLoadMore={onLoadMoreMyHelpRequests}
+          emptyMessage="Aucune demande pour l'instant."
+          historyOpen={historyOpen}
+          onToggleHistory={() => setHistoryOpen((prev) => !prev)}
+        />
       ) : (
-        <>
-          {active.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              {active.map((request) => (
-                <CardComponent key={request.id} request={request} />
-              ))}
-            </div>
-          ) : null}
+        <RoleSection
+          items={acceptedHelpRequests}
+          isActive={isAcceptanceActive}
+          CardComponent={AcceptedHelpRequestCard}
+          hasMore={acceptedHelpRequestsHasMore}
+          isLoadingMore={isLoadingMoreAcceptedHelpRequests}
+          onLoadMore={onLoadMoreAcceptedHelpRequests}
+          emptyMessage="Aucune aide pour l'instant."
+          historyOpen={historyOpen}
+          onToggleHistory={() => setHistoryOpen((prev) => !prev)}
+        />
+      )}
+    </div>
+  )
+}
 
-          {resolved.length > 0 ? (
-            <div>
-              <button
-                type="button"
-                onClick={() => setHistoryOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between rounded-xl bg-muted px-3 py-2 text-[13px] font-bold text-muted-foreground"
-              >
-                Historique ({resolved.length})
-                <ChevronDown
-                  className={cn(
-                    "size-4 transition-transform",
-                    historyOpen ? "rotate-180" : ""
-                  )}
-                />
-              </button>
-              {historyOpen ? (
-                <div className="mt-2 flex flex-col gap-3">
-                  {resolved.map((request) => (
-                    <CardComponent key={request.id} request={request} />
-                  ))}
-                  {hasMore ? (
-                    <button
-                      type="button"
-                      onClick={onLoadMore}
-                      disabled={isLoadingMore}
-                      className="rounded-xl border border-dashed border-border py-2 text-[13px] font-bold text-muted-foreground disabled:opacity-60"
-                    >
-                      {isLoadingMore ? "Chargement..." : "Charger plus"}
-                    </button>
-                  ) : null}
-                </div>
+interface RoleSectionProps<T extends { id: string }> {
+  items: T[]
+  isActive: (item: T) => boolean
+  CardComponent: React.ComponentType<{ request: T }>
+  hasMore: boolean
+  isLoadingMore: boolean
+  onLoadMore: () => void
+  emptyMessage: string
+  historyOpen: boolean
+  onToggleHistory: () => void
+}
+
+// Generic over T so MyHelpRequestCard (T = HelpRequest) and
+// AcceptedHelpRequestCard (T = HelpRequestAcceptanceView) can share this
+// layout without either card lying about its prop type.
+function RoleSection<T extends { id: string }>({
+  items,
+  isActive,
+  CardComponent,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
+  emptyMessage,
+  historyOpen,
+  onToggleHistory,
+}: RoleSectionProps<T>) {
+  if (items.length === 0) {
+    return (
+      <p className="py-6 text-center text-[13px] text-muted-foreground">
+        {emptyMessage}
+      </p>
+    )
+  }
+
+  const active = items.filter(isActive)
+  const resolved = items.filter((item) => !isActive(item))
+
+  return (
+    <>
+      {active.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          {active.map((item) => (
+            <CardComponent key={item.id} request={item} />
+          ))}
+        </div>
+      ) : null}
+
+      {resolved.length > 0 ? (
+        <div>
+          <button
+            type="button"
+            onClick={onToggleHistory}
+            className="flex w-full items-center justify-between rounded-xl bg-muted px-3 py-2 text-[13px] font-bold text-muted-foreground"
+          >
+            Historique ({resolved.length})
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform",
+                historyOpen ? "rotate-180" : ""
+              )}
+            />
+          </button>
+          {historyOpen ? (
+            <div className="mt-2 flex flex-col gap-3">
+              {resolved.map((item) => (
+                <CardComponent key={item.id} request={item} />
+              ))}
+              {hasMore ? (
+                <button
+                  type="button"
+                  onClick={onLoadMore}
+                  disabled={isLoadingMore}
+                  className="rounded-xl border border-dashed border-border py-2 text-[13px] font-bold text-muted-foreground disabled:opacity-60"
+                >
+                  {isLoadingMore ? "Chargement..." : "Charger plus"}
+                </button>
               ) : null}
             </div>
           ) : null}
-        </>
-      )}
-    </div>
+        </div>
+      ) : null}
+    </>
   )
 }

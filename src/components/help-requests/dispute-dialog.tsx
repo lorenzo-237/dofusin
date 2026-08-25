@@ -18,10 +18,12 @@ import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api"
 
 interface DisputeDialogProps {
-  requestId: string
+  // The acceptance being contested, not the parent request — a request can
+  // have several accepted helpers, each disputed independently.
+  acceptanceId: string
 }
 
-export function DisputeDialog({ requestId }: DisputeDialogProps) {
+export function DisputeDialog({ acceptanceId }: DisputeDialogProps) {
   const { disputeHelpRequest } = useAuth()
   const [open, setOpen] = React.useState(false)
   const [reason, setReason] = React.useState("")
@@ -37,7 +39,7 @@ export function DisputeDialog({ requestId }: DisputeDialogProps) {
     if (!trimmed) return
     setIsSubmitting(true)
     try {
-      await disputeHelpRequest(requestId, trimmed)
+      await disputeHelpRequest(acceptanceId, trimmed)
       toast.success("Litige ouvert.")
       setOpen(false)
     } catch (err) {

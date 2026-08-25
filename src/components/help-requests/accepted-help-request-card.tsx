@@ -3,11 +3,15 @@ import { HelpRequestStatusBadge } from "@/components/help-requests/help-request-
 import { HelpRequestTargetBadge } from "@/components/help-requests/help-request-target-badge"
 import { CopyCommandButton } from "@/components/shared/copy-command-button"
 import { useAuth } from "@/context/auth-context"
+import { motifCategoryLabel } from "@/lib/game-data"
 import { buildHelperIntroMessage } from "@/lib/help-request-message"
-import type { HelpRequest } from "@/lib/types"
+import type { HelpRequestAcceptanceView } from "@/lib/types"
 
 interface AcceptedHelpRequestCardProps {
-  request: HelpRequest
+  // One of my own acceptances (not the whole request — a request can have
+  // several helpers) — status/disputeReason/resolvedAt here describe THIS
+  // acceptance.
+  request: HelpRequestAcceptanceView
 }
 
 /** A HelpRequest I accepted (helper side) — status-only, no action here, the requester validates/disputes. */
@@ -34,6 +38,9 @@ export function AcceptedHelpRequestCard({
           </span>
         </div>
         <HelpRequestStatusBadge status={request.status} />
+      </div>
+      <div className="mb-2 text-[11px] text-muted-foreground">
+        {motifCategoryLabel(request.motifCategory)} · {request.motifName}
       </div>
 
       <div className="flex flex-col gap-2">

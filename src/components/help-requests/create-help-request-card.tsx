@@ -8,15 +8,20 @@ import { JobSelect } from "@/components/shared/job-select"
 import { LevelRangeInput } from "@/components/shared/level-range-input"
 import { ServerSelect } from "@/components/shared/server-select"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api"
+import { HELP_REQUEST_MOTIF_CATEGORIES } from "@/lib/game-data"
 import {
   getLastJob,
   getLastServer,
   setLastJob,
   setLastServer,
 } from "@/lib/last-selection-store"
+import type { HelpRequestMotifCategory } from "@/lib/types"
 import { cn } from "@/lib/utils"
+
+const MAX_SLOTS = 8
 
 type TargetType = "character" | "job"
 
@@ -48,6 +53,10 @@ export function CreateHelpRequestCard() {
   const [requesterCharacterId, setRequesterCharacterId] = React.useState(
     () => characters.find((c) => c.server === getLastServer())?.id ?? ""
   )
+  const [motifCategory, setMotifCategory] =
+    React.useState<HelpRequestMotifCategory>("quete")
+  const [motifName, setMotifName] = React.useState("")
+  const [slots, setSlots] = React.useState("1")
   const [isSending, setIsSending] = React.useState(false)
   const [error, setError] = React.useState("")
 
@@ -83,6 +92,21 @@ export function CreateHelpRequestCard() {
       }
     }
 
+    if (!motifName.trim()) {
+      setError("Précise le motif de ta demande (ex: nom de la quête).")
+      return
+    }
+
+    const parsedSlots = Number(slots.trim())
+    if (
+      !Number.isInteger(parsedSlots) ||
+      parsedSlots < 1 ||
+      parsedSlots > MAX_SLOTS
+    ) {
+      setError(`Le nombre de places doit être un nombre entier entre 1 et ${MAX_SLOTS}.`)
+      return
+    }
+
     setError("")
     setIsSending(true)
     try {
@@ -94,6 +118,9 @@ export function CreateHelpRequestCard() {
               targetClass: targetClass || null,
               targetMinLevel: parsedMinLevel,
               requesterCharacterId,
+              motifCategory,
+              motifName: motifName.trim(),
+              slots: parsedSlots,
             }
           : {
               targetType,
@@ -101,11 +128,16 @@ export function CreateHelpRequestCard() {
               targetJob,
               targetMinLevel: parsedMinLevel,
               requesterCharacterId,
+              motifCategory,
+              motifName: motifName.trim(),
+              slots: parsedSlots,
             }
       )
       toast.success("Demande envoyée à tous les aidants disponibles !")
       setTargetClass("")
       setTargetMinLevel("")
+      setMotifName("")
+      setSlots("1")
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Impossible d'envoyer la demande, réessaie."
@@ -165,6 +197,55 @@ export function CreateHelpRequestCard() {
         ariaLabel="Niveau min"
         inputClassName="h-auto rounded-xl bg-muted px-2.5 py-2.5 text-sm"
       />
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold text-muted-foreground">
+          Motif de la demande
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {HELP_REQUEST_MOTIF_CATEGORIES.map((category) => {
+            const isSelected = motifCategory === category.value
+            return (
+              <button
+                key={category.value}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setMotifCategory(category.value)}
+                className={cn(
+                  "rounded-xl border px-2.5 py-1.5 text-[13px] font-bold transition-colors",
+                  isSelected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-muted text-muted-foreground"
+                )}
+              >
+                {category.label}
+              </button>
+            )
+          })}
+        </div>
+        <Input
+          value={motifName}
+          onChange={(event) => setMotifName(event.target.value)}
+          placeholder="Ex : Bouftou Royal"
+          aria-label="Nom du motif"
+          className="h-auto rounded-xl bg-muted px-2.5 py-2.5 text-sm"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold text-muted-foreground">
+          Nombre de places
+        </span>
+        <Input
+          type="number"
+          min={1}
+          max={MAX_SLOTS}
+          value={slots}
+          onChange={(event) => setSlots(event.target.value)}
+          aria-label="Nombre de places"
+          className="h-auto rounded-xl bg-muted px-2.5 py-2.5 text-sm"
+        />
+      </div>
 
       {error ? (
         <p className="text-[13px] font-semibold text-destructive">{error}</p>

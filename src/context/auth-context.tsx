@@ -14,6 +14,7 @@ import type {
   Character,
   CharacterInput,
   HelpRequest,
+  HelpRequestAcceptanceView,
   HelpRequestInput,
   HelpRequestResponder,
   Job,
@@ -99,17 +100,20 @@ interface AuthContextValue {
   removeJobAvailability: (jobId: string) => Promise<void>
 
   // "Recherche intelligente" — see HelpRequest in lib/types.ts.
-  // incomingHelpRequests: OPEN requests I could accept.
-  // myHelpRequests: requests I created (any status) — validate/dispute live here.
-  // acceptedHelpRequests: requests I accepted as a helper (any status).
+  // incomingHelpRequests: OPEN requests (with room left) I could accept.
+  // myHelpRequests: requests I created (any status) — validate/dispute each
+  // acceptance from here, since a request can have several.
+  // acceptedHelpRequests: one row per acceptance I've made as a helper (any
+  // status), not per request.
   // Kept live by the WS listener below; REST-fetched once on login as a
   // catch-up for whatever happened while the app was closed.
   incomingHelpRequests: HelpRequest[]
   myHelpRequests: HelpRequest[]
-  acceptedHelpRequests: HelpRequest[]
-  // Cursor pagination (see HelpRequestPage) — myHelpRequests/
-  // acceptedHelpRequests above only ever hold what's been loaded so far
-  // (first page on login, more appended by these two loaders on demand).
+  acceptedHelpRequests: HelpRequestAcceptanceView[]
+  // Cursor pagination (see HelpRequestPage/HelpRequestAcceptancePage) —
+  // myHelpRequests/acceptedHelpRequests above only ever hold what's been
+  // loaded so far (first page on login, more appended by these two loaders
+  // on demand).
   myHelpRequestsHasMore: boolean
   acceptedHelpRequestsHasMore: boolean
   isLoadingMoreMyHelpRequests: boolean
@@ -126,16 +130,18 @@ interface AuthContextValue {
     id: string,
     responder: HelpRequestResponder
   ) => Promise<void>
-  validateHelpRequest: (id: string) => Promise<void>
-  disputeHelpRequest: (id: string, reason: string) => Promise<void>
+  // Both take an acceptance id (not the request's) — a request can have
+  // several helpers, each validated/disputed independently.
+  validateHelpRequest: (acceptanceId: string) => Promise<void>
+  disputeHelpRequest: (acceptanceId: string, reason: string) => Promise<void>
 
-  // The request just accepted via acceptHelpRequest, so the Entraide screen
+  // The acceptance just made via acceptHelpRequest, so the Entraide screen
   // can auto-open the whisper-message dialog with the requester's contact
   // info — kept at this (route-independent) level rather than in the
   // incoming-request card itself, since that card unmounts the instant the
   // accepted request leaves incomingHelpRequests (same render pass as the
   // accept), before any local "just accepted" state could ever paint.
-  lastAcceptedHelpRequest: HelpRequest | null
+  lastAcceptedHelpRequest: HelpRequestAcceptanceView | null
   clearLastAcceptedHelpRequest: () => void
 }
 
@@ -165,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   >([])
   const [myHelpRequests, setMyHelpRequests] = React.useState<HelpRequest[]>([])
   const [acceptedHelpRequests, setAcceptedHelpRequests] = React.useState<
-    HelpRequest[]
+    HelpRequestAcceptanceView[]
   >([])
   const [myHelpRequestsCursor, setMyHelpRequestsCursor] = React.useState<
     string | null
@@ -179,7 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoadingMoreAcceptedHelpRequests,
   ] = React.useState(false)
   const [lastAcceptedHelpRequest, setLastAcceptedHelpRequest] =
-    React.useState<HelpRequest | null>(null)
+    React.useState<HelpRequestAcceptanceView | null>(null)
 
   const token = session?.token ?? null
   // Derived (not synced via effect setState) so it naturally reads false
@@ -302,9 +308,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             "mine"
           )
           break
-        case "help-request:closed":
+        case "help-request:updated":
+          // slotsRemaining tells us whether the request is still
+          // acceptable — remove it if not, otherwise just refresh the
+          // place count in place (it may still be visible to me).
           setIncomingHelpRequests((prev) =>
-            prev.filter((r) => r.id !== event.payload.id)
+            event.payload.slotsRemaining <= 0
+              ? prev.filter((r) => r.id !== event.payload.id)
+              : prev.map((r) => (r.id === event.payload.id ? event.payload : r))
           )
           break
         case "help-request:resolved":
@@ -687,14 +698,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const acceptHelpRequest = React.useCallback(
     async (id: string, responder: HelpRequestResponder) => {
       const activeToken = requireToken()
-      const helpRequest = await getApiClient().acceptHelpRequest(
+      const acceptance = await getApiClient().acceptHelpRequest(
         activeToken,
         id,
         responder
       )
       setIncomingHelpRequests((prev) => prev.filter((r) => r.id !== id))
-      setAcceptedHelpRequests((prev) => [helpRequest, ...prev])
-      setLastAcceptedHelpRequest(helpRequest)
+      setAcceptedHelpRequests((prev) => [acceptance, ...prev])
+      setLastAcceptedHelpRequest(acceptance)
     },
     [requireToken]
   )
@@ -733,30 +744,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [requireToken]
   )
 
+  // Replaces the matching acceptance *inside* the parent request's
+  // `acceptances` array (in myHelpRequests) — validate/dispute are
+  // requester-side actions, so the target list is myHelpRequests, not
+  // acceptedHelpRequests (that's the helper's own view, updated instead by
+  // the help-request:resolved WS event above).
   const validateHelpRequest = React.useCallback(
-    async (id: string) => {
+    async (acceptanceId: string) => {
       const activeToken = requireToken()
-      const helpRequest = await getApiClient().validateHelpRequest(
+      const acceptance = await getApiClient().validateHelpRequest(
         activeToken,
-        id
+        acceptanceId
       )
       setMyHelpRequests((prev) =>
-        prev.map((r) => (r.id === id ? helpRequest : r))
+        prev.map((request) =>
+          request.id === acceptance.helpRequestId
+            ? {
+                ...request,
+                acceptances: request.acceptances.map((a) =>
+                  a.id === acceptance.id ? acceptance : a
+                ),
+              }
+            : request
+        )
       )
     },
     [requireToken]
   )
 
   const disputeHelpRequest = React.useCallback(
-    async (id: string, reason: string) => {
+    async (acceptanceId: string, reason: string) => {
       const activeToken = requireToken()
-      const helpRequest = await getApiClient().disputeHelpRequest(
+      const acceptance = await getApiClient().disputeHelpRequest(
         activeToken,
-        id,
+        acceptanceId,
         reason
       )
       setMyHelpRequests((prev) =>
-        prev.map((r) => (r.id === id ? helpRequest : r))
+        prev.map((request) =>
+          request.id === acceptance.helpRequestId
+            ? {
+                ...request,
+                acceptances: request.acceptances.map((a) =>
+                  a.id === acceptance.id ? acceptance : a
+                ),
+              }
+            : request
+        )
       )
     },
     [requireToken]

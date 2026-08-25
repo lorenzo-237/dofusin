@@ -1,7 +1,7 @@
 import type {
   Availability,
   Character,
-  HelpRequest,
+  HelpRequestAcceptanceView,
   Job,
   JobAvailability,
 } from "@/lib/types"
@@ -19,11 +19,11 @@ function introMessage(label: string): string {
 
 /**
  * Pre-filled whisper template for the HELPER's own "Copier le message"
- * action, once a HelpRequest is actually ACCEPTED (AcceptedHelpRequestCard,
- * and the auto-open dialog right after accepting from "Reçues") — reads
- * the helper* fields the server resolved on accept. For the pre-accept
- * case (still in "Reçues"), see buildResponderIntroMessage below instead,
- * since those fields don't exist yet.
+ * action, once a HelpRequest acceptance is actually ACCEPTED
+ * (AcceptedHelpRequestCard, and the auto-open dialog right after accepting
+ * from "Reçues") — reads the helper* fields the server resolved on accept.
+ * For the pre-accept case (still in "Reçues"), see buildResponderIntroMessage
+ * below instead, since those fields don't exist yet.
  *
  * Introduces the helper's class/job + level, since that's what's actually
  * useful to tell the requester, mirroring what a browsed search result
@@ -32,13 +32,13 @@ function introMessage(label: string): string {
  * not the one offering a service here.
  *
  * Price comes from the helper's own *live* Availability/JobAvailability
- * (looked up by helperCharacterId/helperJobId), not a snapshot stored on
- * HelpRequest — HelpRequest itself has no price field, and a live lookup
- * is always accurate even if the helper changed their price since
- * accepting (a stored snapshot could go stale).
+ * (looked up by helperCharacterId/helperJobId), not the frozen
+ * helperFree/helperPrice snapshot on the acceptance — a live lookup stays
+ * accurate even if the helper changed their price since accepting (the
+ * snapshot exists for historical record-keeping, not for this message).
  */
 export function buildHelperIntroMessage(
-  request: HelpRequest,
+  request: HelpRequestAcceptanceView,
   availabilities: Availability[],
   jobAvailabilities: JobAvailability[]
 ): { defaultMessage: string; price: number | undefined } {

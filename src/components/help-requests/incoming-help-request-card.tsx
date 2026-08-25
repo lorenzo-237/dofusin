@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api"
+import { motifCategoryLabel } from "@/lib/game-data"
 import type { HelpRequest, HelpRequestResponder } from "@/lib/types"
 
 interface IncomingHelpRequestCardProps {
@@ -99,9 +100,20 @@ export function IncomingHelpRequestCard({
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
-      <div className="mb-2 flex items-center gap-2">
-        <HelpRequestTargetBadge request={request} />
-        <span className="text-xs text-muted-foreground">{request.server}</span>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <HelpRequestTargetBadge request={request} />
+          <span className="text-xs text-muted-foreground">{request.server}</span>
+        </div>
+        <Badge
+          variant="secondary"
+          className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold"
+        >
+          {request.slots - request.slotsRemaining}/{request.slots} places
+        </Badge>
+      </div>
+      <div className="mb-2 text-[11px] text-muted-foreground">
+        {motifCategoryLabel(request.motifCategory)} · {request.motifName}
       </div>
 
       <div className="mb-3 flex items-center gap-2.5">
@@ -158,7 +170,7 @@ export function IncomingHelpRequestCard({
         </Button>
         <Button
           size="sm"
-          disabled={!responder || isResponding}
+          disabled={!responder || isResponding || request.slotsRemaining <= 0}
           onClick={() => void handleAccept()}
           className="h-auto flex-1 gap-1 rounded-xl py-2 text-xs font-bold"
         >

@@ -10,6 +10,9 @@ import type {
   CharacterInput,
   HelperSearchResult,
   HelpRequest,
+  HelpRequestAcceptance,
+  HelpRequestAcceptancePage,
+  HelpRequestAcceptanceView,
   HelpRequestInput,
   HelpRequestPage,
   HelpRequestResponder,
@@ -92,11 +95,11 @@ function toSession(user: MockUser, token: string): AuthSession {
 
 // Mirrors dofusin-api's cursor pagination (id of the last item from the
 // previous page) over an already sorted-desc array.
-function paginate(
-  sorted: HelpRequest[],
+function paginate<T extends { id: string }>(
+  sorted: T[],
   cursor: string | undefined,
   limit: number
-): HelpRequestPage {
+): { items: T[]; nextCursor: string | null } {
   const startIndex = cursor
     ? sorted.findIndex((r) => r.id === cursor) + 1
     : 0
@@ -104,6 +107,50 @@ function paginate(
   const nextCursor =
     startIndex + limit < sorted.length ? page[page.length - 1]?.id ?? null : null
   return { items: page, nextCursor }
+}
+
+// Mirrors dofusin-api's toAcceptanceResponse — flattens "one acceptance +
+// its parent request's context" into a single row (see
+// HelpRequestAcceptanceView in lib/types.ts).
+function toAcceptanceView(
+  request: HelpRequest,
+  acceptance: HelpRequestAcceptance
+): HelpRequestAcceptanceView {
+  return {
+    id: acceptance.id,
+    helpRequestId: request.id,
+    server: request.server,
+    targetType: request.targetType,
+    targetClass: request.targetClass,
+    targetJob: request.targetJob,
+    targetMinLevel: request.targetMinLevel,
+    motifCategory: request.motifCategory,
+    motifName: request.motifName,
+    slots: request.slots,
+    slotsRemaining: request.slotsRemaining,
+    requesterId: request.requesterId,
+    requesterCharacterId: request.requesterCharacterId,
+    requesterCharacterName: request.requesterCharacterName,
+    requesterCharacterClass: request.requesterCharacterClass,
+    requesterCharacterLevel: request.requesterCharacterLevel,
+    requesterXp: request.requesterXp,
+    helperId: acceptance.helperId,
+    helperCharacterId: acceptance.helperCharacterId,
+    helperJobId: acceptance.helperJobId,
+    helperCharacterName: acceptance.helperCharacterName,
+    helperCharacterClass: acceptance.helperCharacterClass,
+    helperCharacterLevel: acceptance.helperCharacterLevel,
+    helperJobName: acceptance.helperJobName,
+    helperJobLevel: acceptance.helperJobLevel,
+    helperXp: acceptance.helperXp,
+    helperFree: acceptance.helperFree,
+    helperPrice: acceptance.helperPrice,
+    status: acceptance.status,
+    disputeReason: acceptance.disputeReason,
+    resolvedAt: acceptance.resolvedAt,
+    acceptedAt: acceptance.acceptedAt,
+    createdAt: request.createdAt,
+  }
 }
 
 /**
@@ -132,6 +179,20 @@ export class MockApiClient implements ApiClient {
       throw new ApiError("Personnage introuvable.", 404)
     }
     return character
+  }
+
+  // Acceptances live nested inside their parent request (see MockDb) —
+  // this scans every request since an acceptance id alone doesn't say
+  // which request it belongs to (same as the real API needing a join).
+  private findAcceptance(
+    db: MockDb,
+    acceptanceId: string
+  ): { helpRequest: HelpRequest; acceptance: HelpRequestAcceptance } | undefined {
+    for (const helpRequest of db.helpRequests) {
+      const acceptance = helpRequest.acceptances.find((a) => a.id === acceptanceId)
+      if (acceptance) return { helpRequest, acceptance }
+    }
+    return undefined
   }
 
   private assertOwnedJob(db: MockDb, userId: string, jobId: string): Job {
@@ -545,19 +606,12 @@ export class MockApiClient implements ApiClient {
       requesterCharacterLevel: requesterCharacter.level,
       // Same 0-xp mock limitation as searchHelpers/getLeaderboard.
       requesterXp: 0,
+      motifCategory: input.motifCategory,
+      motifName: input.motifName,
+      slots: input.slots,
+      slotsRemaining: input.slots,
       status: "OPEN",
-      helperId: null,
-      helperCharacterId: null,
-      helperJobId: null,
-      helperCharacterName: null,
-      helperCharacterClass: null,
-      helperCharacterLevel: null,
-      helperJobName: null,
-      helperJobLevel: null,
-      helperXp: null,
-      acceptedAt: null,
-      disputeReason: null,
-      resolvedAt: null,
+      acceptances: [],
       createdAt: new Date().toISOString(),
     }
     db.helpRequests.push(helpRequest)
@@ -573,7 +627,11 @@ export class MockApiClient implements ApiClient {
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
     return db.helpRequests.filter(
-      (r) => r.status === "OPEN" && r.requesterId !== userId
+      (r) =>
+        r.status === "OPEN" &&
+        r.requesterId !== userId &&
+        r.slotsRemaining > 0 &&
+        !r.acceptances.some((a) => a.helperId === userId)
     )
   }
 
@@ -596,13 +654,14 @@ export class MockApiClient implements ApiClient {
   async getAcceptedHelpRequests(
     token: string,
     cursor?: string
-  ): Promise<HelpRequestPage> {
+  ): Promise<HelpRequestAcceptancePage> {
     await delay()
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
     const sorted = db.helpRequests
-      .filter((r) => r.helperId === userId)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .flatMap((r) => r.acceptances.map((a) => toAcceptanceView(r, a)))
+      .filter((a) => a.helperId === userId)
+      .sort((a, b) => b.acceptedAt.localeCompare(a.acceptedAt))
     return paginate(sorted, cursor, HELP_REQUEST_PAGE_SIZE)
   }
 
@@ -610,7 +669,7 @@ export class MockApiClient implements ApiClient {
     token: string,
     id: string,
     responder: HelpRequestResponder
-  ): Promise<HelpRequest> {
+  ): Promise<HelpRequestAcceptanceView> {
     await delay()
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
@@ -620,11 +679,34 @@ export class MockApiClient implements ApiClient {
     if (helpRequest.requesterId === userId) {
       throw new ApiError("Tu ne peux pas répondre à ta propre demande.", 400)
     }
-    if (helpRequest.status !== "OPEN") {
+    if (helpRequest.status !== "OPEN" || helpRequest.slotsRemaining <= 0) {
       throw new ApiError(
-        "Cette demande a déjà été prise par quelqu'un d'autre.",
+        "Cette demande est complète ou n'est plus disponible.",
         409
       )
+    }
+    if (helpRequest.acceptances.some((a) => a.helperId === userId)) {
+      throw new ApiError("Tu as déjà répondu à cette demande.", 409)
+    }
+
+    const acceptance: HelpRequestAcceptance = {
+      id: generateId(),
+      helperId: userId,
+      helperCharacterId: null,
+      helperJobId: null,
+      helperCharacterName: null,
+      helperCharacterClass: null,
+      helperCharacterLevel: null,
+      helperJobName: null,
+      helperJobLevel: null,
+      // Same 0-xp mock limitation as createHelpRequest's requesterXp.
+      helperXp: 0,
+      helperFree: null,
+      helperPrice: null,
+      status: "ACCEPTED",
+      disputeReason: null,
+      resolvedAt: null,
+      acceptedAt: new Date().toISOString(),
     }
 
     if (responder.targetType === "character") {
@@ -633,27 +715,24 @@ export class MockApiClient implements ApiClient {
         userId,
         responder.characterId
       )
-      helpRequest.helperCharacterId = character.id
-      helpRequest.helperCharacterName = character.name
-      helpRequest.helperCharacterClass = character.class
-      helpRequest.helperCharacterLevel = character.level
+      acceptance.helperCharacterId = character.id
+      acceptance.helperCharacterName = character.name
+      acceptance.helperCharacterClass = character.class
+      acceptance.helperCharacterLevel = character.level
     } else {
       const job = this.assertOwnedJob(db, userId, responder.jobId)
-      helpRequest.helperJobId = job.id
-      helpRequest.helperJobName = job.job
-      helpRequest.helperJobLevel = job.level
-      helpRequest.helperCharacterName =
+      acceptance.helperJobId = job.id
+      acceptance.helperJobName = job.job
+      acceptance.helperJobLevel = job.level
+      acceptance.helperCharacterName =
         db.characters.find((c) => c.id === job.characterId)?.name ?? null
     }
 
-    helpRequest.status = "ACCEPTED"
-    helpRequest.helperId = userId
-    // Same 0-xp mock limitation as createHelpRequest's requesterXp.
-    helpRequest.helperXp = 0
-    helpRequest.acceptedAt = new Date().toISOString()
+    helpRequest.acceptances.push(acceptance)
+    helpRequest.slotsRemaining -= 1
 
     saveDb(db)
-    return helpRequest
+    return toAcceptanceView(helpRequest, acceptance)
   }
 
   async declineHelpRequestAndGoUnavailable(
@@ -686,58 +765,63 @@ export class MockApiClient implements ApiClient {
     saveDb(db)
   }
 
-  async validateHelpRequest(token: string, id: string): Promise<HelpRequest> {
+  async validateHelpRequest(
+    token: string,
+    acceptanceId: string
+  ): Promise<HelpRequestAcceptanceView> {
     await delay()
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
 
-    const helpRequest = db.helpRequests.find((r) => r.id === id)
-    if (!helpRequest) throw new ApiError("Demande introuvable.", 404)
+    const found = this.findAcceptance(db, acceptanceId)
+    if (!found) throw new ApiError("Acceptation introuvable.", 404)
+    const { helpRequest, acceptance } = found
     if (helpRequest.requesterId !== userId) {
-      throw new ApiError("Seul l'auteur de la demande peut la valider.", 403)
+      throw new ApiError("Seul l'auteur de la demande peut valider.", 403)
     }
-    if (helpRequest.status !== "ACCEPTED") {
+    if (acceptance.status !== "ACCEPTED") {
       throw new ApiError(
-        "Cette demande n'est pas en attente de validation.",
+        "Cette acceptation n'est pas en attente de validation.",
         400
       )
     }
 
-    helpRequest.status = "VALIDATED"
-    helpRequest.resolvedAt = new Date().toISOString()
+    acceptance.status = "VALIDATED"
+    acceptance.resolvedAt = new Date().toISOString()
     saveDb(db)
-    return helpRequest
+    return toAcceptanceView(helpRequest, acceptance)
   }
 
   async disputeHelpRequest(
     token: string,
-    id: string,
+    acceptanceId: string,
     reason: string
-  ): Promise<HelpRequest> {
+  ): Promise<HelpRequestAcceptanceView> {
     await delay()
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
 
-    const helpRequest = db.helpRequests.find((r) => r.id === id)
-    if (!helpRequest) throw new ApiError("Demande introuvable.", 404)
+    const found = this.findAcceptance(db, acceptanceId)
+    if (!found) throw new ApiError("Acceptation introuvable.", 404)
+    const { helpRequest, acceptance } = found
     if (helpRequest.requesterId !== userId) {
       throw new ApiError(
         "Seul l'auteur de la demande peut ouvrir un litige.",
         403
       )
     }
-    if (helpRequest.status !== "ACCEPTED") {
+    if (acceptance.status !== "ACCEPTED") {
       throw new ApiError(
-        "Cette demande n'est pas en attente de validation.",
+        "Cette acceptation n'est pas en attente de validation.",
         400
       )
     }
 
-    helpRequest.status = "DISPUTED"
-    helpRequest.disputeReason = reason
-    helpRequest.resolvedAt = new Date().toISOString()
+    acceptance.status = "DISPUTED"
+    acceptance.disputeReason = reason
+    acceptance.resolvedAt = new Date().toISOString()
     saveDb(db)
-    return helpRequest
+    return toAcceptanceView(helpRequest, acceptance)
   }
 
   // Same single-mock-account limitation as getIncomingHelpRequests/

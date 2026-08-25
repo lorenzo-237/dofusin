@@ -11,6 +11,8 @@ import type {
   CharacterInput,
   HelperSearchResult,
   HelpRequest,
+  HelpRequestAcceptanceView,
+  HelpRequestAcceptancePage,
   HelpRequestInput,
   HelpRequestPage,
   HelpRequestResponder,
@@ -273,9 +275,9 @@ export class HttpApiClient implements ApiClient {
   getAcceptedHelpRequests(
     token: string,
     cursor?: string
-  ): Promise<HelpRequestPage> {
+  ): Promise<HelpRequestAcceptancePage> {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
-    return request<HelpRequestPage>(`/help-requests/accepted${query}`, {
+    return request<HelpRequestAcceptancePage>(`/help-requests/accepted${query}`, {
       token,
     })
   }
@@ -284,8 +286,8 @@ export class HttpApiClient implements ApiClient {
     token: string,
     id: string,
     responder: HelpRequestResponder
-  ): Promise<HelpRequest> {
-    return request<HelpRequest>(`/help-requests/${id}/accept`, {
+  ): Promise<HelpRequestAcceptanceView> {
+    return request<HelpRequestAcceptanceView>(`/help-requests/${id}/accept`, {
       method: "POST",
       token,
       body: responder,
@@ -304,23 +306,25 @@ export class HttpApiClient implements ApiClient {
     })
   }
 
-  validateHelpRequest(token: string, id: string): Promise<HelpRequest> {
-    return request<HelpRequest>(`/help-requests/${id}/validate`, {
-      method: "POST",
-      token,
-    })
+  validateHelpRequest(
+    token: string,
+    acceptanceId: string
+  ): Promise<HelpRequestAcceptanceView> {
+    return request<HelpRequestAcceptanceView>(
+      `/help-requests/acceptances/${acceptanceId}/validate`,
+      { method: "POST", token }
+    )
   }
 
   disputeHelpRequest(
     token: string,
-    id: string,
+    acceptanceId: string,
     reason: string
-  ): Promise<HelpRequest> {
-    return request<HelpRequest>(`/help-requests/${id}/dispute`, {
-      method: "POST",
-      token,
-      body: { reason },
-    })
+  ): Promise<HelpRequestAcceptanceView> {
+    return request<HelpRequestAcceptanceView>(
+      `/help-requests/acceptances/${acceptanceId}/dispute`,
+      { method: "POST", token, body: { reason } }
+    )
   }
 
   getLeaderboard(token: string, page = 1): Promise<LeaderboardPage> {

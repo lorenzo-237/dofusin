@@ -1,13 +1,17 @@
-import type { HelpRequest } from "@/lib/types"
+import type { HelpRequest, HelpRequestAcceptanceView } from "@/lib/types"
 
 // Matches the WsMessage shape emitted by dofusin-api's src/ws/registry.ts.
-// Payload shape depends on `type` — closed only ever needs the id (the
-// request itself may already be gone from local state by then).
+// Payload shape depends on `type`.
 export type WsEvent =
   | { type: "help-request:incoming"; payload: HelpRequest }
   | { type: "help-request:accepted"; payload: HelpRequest }
-  | { type: "help-request:closed"; payload: { id: string } }
-  | { type: "help-request:resolved"; payload: HelpRequest }
+  // Sent to every other currently-matching candidate whenever a slot is
+  // taken — the full updated request, since the recipient needs
+  // slotsRemaining to decide whether to just update its card's place
+  // counter or remove it entirely (replaces the old "closed" event, which
+  // only ever meant "fully gone").
+  | { type: "help-request:updated"; payload: HelpRequest }
+  | { type: "help-request:resolved"; payload: HelpRequestAcceptanceView }
 
 const RECONNECT_DELAY_MS = 3000
 

@@ -185,3 +185,19 @@ export function classIcon(cls: string): string {
 export function characterInitial(name: string): string {
   return (name || "?").charAt(0).toUpperCase()
 }
+
+// Motif categories for a HelpRequest ("Demander" form) — value matches
+// HelpRequestMotifCategory in lib/types.ts.
+export const HELP_REQUEST_MOTIF_CATEGORIES = [
+  { value: "quete", label: "Quête" },
+  { value: "farm", label: "Farm" },
+  { value: "donjon", label: "Donjon" },
+  { value: "autre", label: "Autre" },
+] as const
+
+export function motifCategoryLabel(category: string): string {
+  return (
+    HELP_REQUEST_MOTIF_CATEGORIES.find((c) => c.value === category)?.label ??
+    category
+  )
+}

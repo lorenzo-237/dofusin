@@ -1,8 +1,13 @@
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import type { HelpRequestStatus } from "@/lib/types"
+import type { HelpRequestAcceptanceStatus, HelpRequestStatus } from "@/lib/types"
 
-const STATUS_LABELS: Record<HelpRequestStatus, string> = {
+// Covers both the parent request's own status (OPEN/EXPIRED) and a single
+// acceptance's status (ACCEPTED/VALIDATED/DISPUTED) — the two unions don't
+// overlap, together they're exactly the 5 labels below.
+type AnyStatus = HelpRequestStatus | HelpRequestAcceptanceStatus
+
+const STATUS_LABELS: Record<AnyStatus, string> = {
   OPEN: "En attente",
   ACCEPTED: "Accepté",
   VALIDATED: "Validé",
@@ -10,7 +15,7 @@ const STATUS_LABELS: Record<HelpRequestStatus, string> = {
   EXPIRED: "Expirée",
 }
 
-const STATUS_CLASSES: Record<HelpRequestStatus, string> = {
+const STATUS_CLASSES: Record<AnyStatus, string> = {
   OPEN: "bg-muted text-muted-foreground",
   ACCEPTED: "bg-accent/15 text-accent",
   VALIDATED: "bg-primary/15 text-primary",
@@ -18,11 +23,7 @@ const STATUS_CLASSES: Record<HelpRequestStatus, string> = {
   EXPIRED: "bg-muted text-muted-foreground",
 }
 
-export function HelpRequestStatusBadge({
-  status,
-}: {
-  status: HelpRequestStatus
-}) {
+export function HelpRequestStatusBadge({ status }: { status: AnyStatus }) {
   return (
     <Badge
       className={cn(
