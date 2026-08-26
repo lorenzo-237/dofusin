@@ -18,7 +18,7 @@ function RootComponent() {
       </MobileShell>
       <Toaster position="top-center" richColors closeButton />
       <CloseConfirmDialog />
-      {import.meta.env.DEV ? (
+      {import.meta.env.TANSTACK_ROUTER ? (
         <TanStackRouterDevtools position="top-left" />
       ) : null}
     </AuthProvider>
