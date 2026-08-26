@@ -67,8 +67,12 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         // above still applies while active since it's an unrelated variant,
         // and would otherwise win the cascade and turn the text dark on a
         // green background. The compound variant has higher specificity so
-        // it wins regardless of source order.
-        "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm data-active:hover:text-primary-foreground dark:data-active:hover:text-primary-foreground",
+        // it wins regardless of source order. Same reasoning for the plain
+        // (non-hover) dark:data-active: below — the base dark:text-muted-foreground
+        // a few lines up is unscoped (applies to inactive AND active tabs),
+        // and in dark mode was winning over data-active:text-primary-foreground,
+        // showing gray text on the green active background.
+        "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:text-primary-foreground data-active:hover:text-primary-foreground dark:data-active:hover:text-primary-foreground",
         "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
         className
       )}

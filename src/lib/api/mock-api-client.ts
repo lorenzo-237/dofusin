@@ -443,8 +443,21 @@ export class MockApiClient implements ApiClient {
     const userId = this.resolveUserId(db, token)
     this.assertOwnedCharacter(db, userId, input.characterId)
 
+    // Rebuilt from scratch, keyed only by the groups behind an active
+    // purpose — mirrors dofusin-api's availabilityInputSchema transform.
+    // Never just spread input.tagsByGroup: the UI (CharacterAvailabilityCard)
+    // keeps stale entries for a purpose the user just deselected (nothing
+    // clears tagsByGroup when purposes changes), so trusting whatever extra
+    // groups it sends would leak a deselected motif's old tags into search.
+    const tagsByGroup: Record<string, string[]> = {}
+    for (const group of new Set(input.purposes.map(tagGroup))) {
+      const labels = input.tagsByGroup[group]
+      tagsByGroup[group] = labels && labels.length > 0 ? labels : ["Tous"]
+    }
+
     const availability: Availability = {
       ...input,
+      tagsByGroup,
       availableDate: todayISODate(),
     }
     db.availabilities = db.availabilities.filter(
