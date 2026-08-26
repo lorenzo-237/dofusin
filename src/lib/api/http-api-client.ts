@@ -25,6 +25,8 @@ import type {
   LeaderboardPage,
   Profile,
   SearchFilters,
+  TagGroup,
+  TagSuggestion,
 } from "@/lib/types"
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api"
@@ -234,6 +236,18 @@ export class HttpApiClient implements ApiClient {
     if (filters.server) params.set("server", filters.server)
     if (filters.class) params.set("class", filters.class)
     if (filters.minLevel) params.set("minLevel", filters.minLevel)
+    // Mandatory (min 1) — the caller (search.tsx) never fetches while this
+    // is empty, see SearchFilters.purposes.
+    params.set("purposes", filters.purposes.join(","))
+    if (filters.tags.length > 0) {
+      params.set("tags", filters.tags.join(","))
+    }
+    if (filters.priceFilter !== "any") {
+      params.set("priceFilter", filters.priceFilter)
+    }
+    if (filters.priceFilter === "max" && filters.maxPrice) {
+      params.set("maxPrice", filters.maxPrice)
+    }
     const query = params.toString()
     return request<HelperSearchResult[]>(
       `/helpers${query ? `?${query}` : ""}`
@@ -250,6 +264,16 @@ export class HttpApiClient implements ApiClient {
     })
     if (filters.minLevel) params.set("minLevel", filters.minLevel)
     return request<JobSearchResult[]>(`/job-helpers?${params.toString()}`)
+  }
+
+  searchTags(
+    token: string,
+    group: TagGroup,
+    query: string
+  ): Promise<TagSuggestion[]> {
+    const params = new URLSearchParams({ group })
+    if (query.trim()) params.set("q", query.trim())
+    return request<TagSuggestion[]>(`/tags?${params.toString()}`, { token })
   }
 
   createHelpRequest(

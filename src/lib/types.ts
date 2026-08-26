@@ -51,16 +51,57 @@ export type JobInput = Pick<
   "server" | "characterId" | "job" | "level" | "notifyMinLevel"
 >
 
+// What a character is available FOR — character-only (no equivalent for
+// JobAvailability). Matches dofusin-api's schemas/availability.ts. PL and
+// passage de donjon are asymmetric (always a strong side and a weak side,
+// either can be the one who broadcasts a HelpRequest — "je veux PL
+// quelqu'un" vs. "je cherche à me faire PL"), so each is an offre/recherche
+// pair rather than one value; the other purposes are symmetric.
+export type AvailabilityPurpose =
+  | "quete"
+  | "farm"
+  | "donjon_equipe"
+  | "pl_offre"
+  | "pl_recherche"
+  | "passage_offre"
+  | "passage_recherche"
+  | "autre"
+
+// Tags (community dictionary, see TagSuggestion below) are scoped to a
+// group rather than the raw purpose above: pl_offre/pl_recherche (and
+// passage_offre/passage_recherche) share one dictionary, since a tag like
+// "Bouftou Royal" means the same thing on either side of that pairing.
+// Matches dofusin-api's tagGroup() in schemas/availability.ts.
+export type TagGroup = "quete" | "farm" | "donjon_equipe" | "pl" | "passage" | "autre"
+
+// One suggestion from the shared tag dictionary (GET /api/tags). isSystem
+// is true only for the reserved "Tous" tag ("any tag in this group") —
+// pinned first in the picker, never user-editable/deletable.
+export interface TagSuggestion {
+  id: string
+  label: string
+  isSystem: boolean
+}
+
 export interface Availability {
   characterId: string
   availableDate: string
   free: boolean
   price: number | null
+  // At least one required (enforced at submit, same as motifName elsewhere
+  // — no type-level non-empty-array constraint in this codebase).
+  purposes: AvailabilityPurpose[]
+  // Every tag group backing at least one selected purpose must have at
+  // least one entry (a specific tag, or the reserved "Tous") — "l'absence
+  // de choix n'est pas un choix", enforced at submit same as `purposes`
+  // above. Labels, not tag ids: the server finds-or-creates each by its
+  // sanitized slug (see docs/availability-and-search.md).
+  tagsByGroup: Partial<Record<TagGroup, string[]>>
 }
 
 export type AvailabilityInput = Pick<
   Availability,
-  "characterId" | "free" | "price"
+  "characterId" | "free" | "price" | "purposes" | "tagsByGroup"
 >
 
 export interface JobAvailability {
@@ -90,6 +131,10 @@ export interface HelperSearchResult {
   // a searcher can gauge reliability at a glance before contacting someone.
   xp: number
   price: number
+  purposes: AvailabilityPurpose[]
+  // Every tag the character carries, across all groups — for display only
+  // (unlike Availability.tagsByGroup, not scoped/grouped here).
+  tags: string[]
   jobs: HelperJobLevel[]
 }
 
@@ -97,6 +142,22 @@ export interface SearchFilters {
   server: string
   class: string
   minLevel: string
+  // Mandatory, min 1 (enforced in the UI, see routes/_authenticated/
+  // search.tsx) — with enough dispos, showing every motif at once is
+  // unmanageable to browse/sort, same reasoning that already made this
+  // mandatory on the dispo/demande side. No results are fetched while this
+  // is empty.
+  purposes: AvailabilityPurpose[]
+  // Optional refinement within the selected purpose's tag group — only
+  // meaningful (and only shown in the UI) when `purposes` has exactly one
+  // value, since a tag is scoped to one group. Empty = no tag filter.
+  tags: string[]
+  // Browsing (unlike a HelpRequest) doesn't notify anyone, so this defaults
+  // to "any" rather than free-only — "free"/"max" narrow it down.
+  priceFilter: "any" | "free" | "max"
+  // Only used when priceFilter === "max" — plain string, same contract as
+  // every other numeric text input in this codebase (parent parses on use).
+  maxPrice: string
 }
 
 // A job-for-hire listing: unlike HelperSearchResult (a character), this
@@ -141,9 +202,11 @@ export type HelpRequestStatus =
 export type HelpRequestAcceptanceStatus = "ACCEPTED" | "VALIDATED" | "DISPUTED"
 
 // One motif category (why the requester is recruiting) — obligatoire at
-// creation, shown to helpers and kept in history forever. Plain string
-// union, same convention as targetType.
-export type HelpRequestMotifCategory = "quete" | "farm" | "donjon" | "autre"
+// creation, shown to helpers and kept in history forever. Same vocabulary as
+// AvailabilityPurpose (deliberately: the requester's single motif also IS
+// the purpose filter used to decide who gets notified — see
+// targetPurposes below — no separate "why" vs. "who to notify" pickers).
+export type HelpRequestMotifCategory = AvailabilityPurpose
 
 // One helper's acceptance of a HelpRequest — a request can have up to
 // `slots` of these, each with its own independent validate/dispute
@@ -193,14 +256,30 @@ export interface HelpRequest {
   // The requester's account xp — same reliability signal shown in search
   // (see HelperSearchResult.xp).
   requesterXp: number
-  // Why the requester is recruiting — required, shown to helpers and kept
-  // in history.
-  motifCategory: HelpRequestMotifCategory
-  motifName: string
+  // Why the requester is recruiting — only meaningful for targetType
+  // "character" (null on a job-type request, which has no equivalent
+  // concept — a job request is just "who has this job available", nothing
+  // to filter/describe beyond targetJob itself). motifName is no longer
+  // free text — it's the single tag the requester picked (see
+  // HelpRequestInput's targetTags), shown to helpers and kept in history.
+  motifCategory: HelpRequestMotifCategory | null
+  motifName: string | null
   // Requested at creation, never changed afterward — slotsRemaining is
-  // decremented atomically server-side on each accept.
+  // decremented atomically server-side on each accept. Always 1/1 for a
+  // job-type request (no slots choice on that branch).
   slots: number
   slotsRemaining: number
+  // Who to notify — only meaningful when targetType is "character" (always
+  // empty/null on a job-type request). Empty targetPurposes = any purpose
+  // matches. targetMaxPrice null = free-only (the default); a number = free
+  // OR price <= targetMaxPrice.
+  targetPurposes: AvailabilityPurpose[]
+  targetMaxPrice: number | null
+  // Optional refinement within motifCategory's tag group (see TagGroup) —
+  // frozen at creation like targetPurposes/targetMaxPrice above. Empty = no
+  // tag filter (allowed, unlike targetPurposes — motifCategory already
+  // bounds the notified audience).
+  targetTags: string[]
   status: HelpRequestStatus
   acceptances: HelpRequestAcceptance[]
   createdAt: string
@@ -228,10 +307,13 @@ export interface HelpRequestAcceptanceView {
   targetClass: string | null
   targetJob: string | null
   targetMinLevel: number | null
-  motifCategory: HelpRequestMotifCategory
-  motifName: string
+  motifCategory: HelpRequestMotifCategory | null
+  motifName: string | null
   slots: number
   slotsRemaining: number
+  targetPurposes: AvailabilityPurpose[]
+  targetMaxPrice: number | null
+  targetTags: string[]
   requesterId: string
   requesterCharacterId: string
   requesterCharacterName: string
@@ -272,18 +354,29 @@ export type HelpRequestInput =
       targetMinLevel?: number | null
       requesterCharacterId: string
       motifCategory: HelpRequestMotifCategory
-      motifName: string
+      // Who to notify by price — no Availability.purposes concept for jobs,
+      // so this only exists on this branch. The purpose filter itself isn't
+      // a separate input: the server always uses [motifCategory] (see
+      // HelpRequest.targetPurposes) — no redundant second "who to notify"
+      // picker next to "why I'm recruiting". targetMaxPrice omitted/null =
+      // free-only (the default).
+      targetMaxPrice?: number | null
+      // Exactly one — replaces the old free-text motifName entirely. Scoped
+      // to motifCategory's tag group (see TagGroup); the server sets
+      // HelpRequest.motifName to this same value, doubling as both the
+      // notification filter and the historical "why" label.
+      targetTags: [string]
       slots: number
     }
   | {
+      // No motif/tags/slots — a job request is just "who has this job
+      // available", nothing to filter/describe beyond targetJob itself
+      // (see HelpRequest.motifCategory).
       targetType: "job"
       server: string
       targetJob: string
       targetMinLevel?: number | null
       requesterCharacterId: string
-      motifCategory: HelpRequestMotifCategory
-      motifName: string
-      slots: number
     }
 
 // Which of the accepting/declining side's characters or jobs is doing the

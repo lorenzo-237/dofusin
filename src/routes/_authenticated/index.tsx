@@ -37,7 +37,7 @@ function HomeScreen() {
       </div>
 
       <div className="mb-2 font-heading text-[15px] font-bold">
-        Demander de l'aide
+        Rechercher le BG ultime
       </div>
       <div className="mb-3">
         <CreateHelpRequestCard />

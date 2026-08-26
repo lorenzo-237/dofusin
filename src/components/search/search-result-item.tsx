@@ -1,7 +1,7 @@
 import { ClassIcon } from "@/components/shared/class-avatar"
 import { CopyCommandButton } from "@/components/shared/copy-command-button"
 import { Badge } from "@/components/ui/badge"
-import { jobColor } from "@/lib/game-data"
+import { jobColor, purposeLabel } from "@/lib/game-data"
 import type { HelperSearchResult } from "@/lib/types"
 
 interface SearchResultItemProps {
@@ -40,6 +40,23 @@ export function SearchResultItem({ result }: SearchResultItemProps) {
                   className="rounded-full px-1.5 py-px text-[10px] font-bold text-white"
                 >
                   {j.job} {j.level}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {result.purposes.length > 0 ? (
+            <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+              {result.purposes.map((p) => purposeLabel(p)).join(" · ")}
+            </div>
+          ) : null}
+          {result.tags.length > 0 ? (
+            <div className="mt-0.5 flex flex-wrap gap-1">
+              {result.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary"
+                >
+                  {tag}
                 </span>
               ))}
             </div>

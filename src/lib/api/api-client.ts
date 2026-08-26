@@ -20,6 +20,8 @@ import type {
   LeaderboardPage,
   Profile,
   SearchFilters,
+  TagGroup,
+  TagSuggestion,
 } from "@/lib/types"
 
 export class ApiError extends Error {
@@ -97,6 +99,16 @@ export interface ApiClient {
   deactivateJobAvailabilities(token: string): Promise<void>
 
   searchHelpers(filters: SearchFilters): Promise<HelperSearchResult[]>
+
+  // Autocomplete for the community tag dictionary (see TagSuggestion) —
+  // used by the "pick/add tags" modal wherever a tag group is relevant
+  // (dispo, Recherche, création de demande). `query` empty/blank returns
+  // the group's most relevant suggestions (system tag pinned first).
+  searchTags(
+    token: string,
+    group: TagGroup,
+    query: string
+  ): Promise<TagSuggestion[]>
 
   // Server + job are both required (see JobSearchFilters) — unlike
   // searchHelpers there's no "browse everything" mode, you look up one

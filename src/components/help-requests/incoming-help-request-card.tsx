@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api"
-import { motifCategoryLabel } from "@/lib/game-data"
+import { purposeLabel } from "@/lib/game-data"
 import type { HelpRequest, HelpRequestResponder } from "@/lib/types"
 
 interface IncomingHelpRequestCardProps {
@@ -112,9 +112,11 @@ export function IncomingHelpRequestCard({
           {request.slots - request.slotsRemaining}/{request.slots} places
         </Badge>
       </div>
-      <div className="mb-2 text-[11px] text-muted-foreground">
-        {motifCategoryLabel(request.motifCategory)} · {request.motifName}
-      </div>
+      {request.motifCategory ? (
+        <div className="mb-2 text-[11px] text-muted-foreground">
+          {purposeLabel(request.motifCategory)} · {request.motifName}
+        </div>
+      ) : null}
 
       <div className="mb-3 flex items-center gap-2.5">
         <ClassIcon

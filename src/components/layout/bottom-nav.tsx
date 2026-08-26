@@ -8,7 +8,7 @@ const TABS = [
   { to: "/", label: "Accueil", icon: Home },
   { to: "/availability", label: "Dispo", icon: Clock },
   { to: "/search", label: "Recherche", icon: Search },
-  { to: "/help-requests", label: "Entraide", icon: LifeBuoy },
+  { to: "/help-requests", label: "Réseau", icon: LifeBuoy },
 ] as const
 
 export function BottomNav() {

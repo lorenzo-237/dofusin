@@ -1,7 +1,18 @@
 import type { ApiClient } from "@/lib/api/api-client"
 import { ApiError } from "@/lib/api/api-client"
-import { MOCK_HELPERS_POOL, MOCK_JOB_HELPERS_POOL } from "@/lib/api/mock-data"
+import {
+  MOCK_HELPER_TAGS_BY_GROUP,
+  MOCK_HELPERS_POOL,
+  MOCK_JOB_HELPERS_POOL,
+  MOCK_TAG_DICTIONARY,
+} from "@/lib/api/mock-data"
 import { todayISODate, yesterdayISODate } from "@/lib/date"
+import {
+  pairedPurpose,
+  sanitizeTagSlug,
+  SYSTEM_TAG_SLUG,
+  tagGroup,
+} from "@/lib/game-data"
 import type {
   Availability,
   AvailabilityInput,
@@ -25,6 +36,8 @@ import type {
   LeaderboardPage,
   Profile,
   SearchFilters,
+  TagGroup,
+  TagSuggestion,
   User,
 } from "@/lib/types"
 
@@ -128,6 +141,9 @@ function toAcceptanceView(
     motifName: request.motifName,
     slots: request.slots,
     slotsRemaining: request.slotsRemaining,
+    targetPurposes: request.targetPurposes,
+    targetMaxPrice: request.targetMaxPrice,
+    targetTags: request.targetTags,
     requesterId: request.requesterId,
     requesterCharacterId: request.requesterCharacterId,
     requesterCharacterName: request.requesterCharacterName,
@@ -501,7 +517,16 @@ export class MockApiClient implements ApiClient {
     const db = loadDb()
     const today = todayISODate()
 
-    const liveHelpers: HelperSearchResult[] = db.availabilities
+    // Paired with a group-scoped tag lookup (tagsByGroup) alongside each
+    // result — HelperSearchResult.tags is flat/display-only, but the tag
+    // filter below needs to know which group each tag belongs to, same as
+    // the real backend.
+    type Candidate = {
+      result: HelperSearchResult
+      tagsByGroup: Partial<Record<TagGroup, string[]>>
+    }
+
+    const liveHelpers: Candidate[] = db.availabilities
       .filter((a) => a.availableDate === today)
       .map((a) => {
         const character = db.characters.find((c) => c.id === a.characterId)
@@ -513,30 +538,76 @@ export class MockApiClient implements ApiClient {
           )
           .map((j) => ({ job: j.job, level: j.level }))
         return {
-          id: character.id,
-          name: character.name,
-          server: character.server,
-          class: character.class,
-          level: character.level,
-          // No per-account xp tracked in this mock DB (same limitation as
-          // getLeaderboard below) — the pool entries in mock-data.ts carry
-          // plausible values, this live one (the session's own character)
-          // just shows 0.
-          xp: 0,
-          price: a.free ? 0 : Number(a.price) || 0,
-          jobs,
-        } satisfies HelperSearchResult
+          result: {
+            id: character.id,
+            name: character.name,
+            server: character.server,
+            class: character.class,
+            level: character.level,
+            // No per-account xp tracked in this mock DB (same limitation as
+            // getLeaderboard below) — the pool entries in mock-data.ts carry
+            // plausible values, this live one (the session's own character)
+            // just shows 0.
+            xp: 0,
+            price: a.free ? 0 : Number(a.price) || 0,
+            purposes: a.purposes,
+            tags: Object.values(a.tagsByGroup).flat(),
+            jobs,
+          } satisfies HelperSearchResult,
+          tagsByGroup: a.tagsByGroup,
+        }
       })
-      .filter((h): h is HelperSearchResult => h !== null)
+      .filter((h): h is Candidate => h !== null)
 
-    const pool = [...MOCK_HELPERS_POOL, ...liveHelpers]
+    const poolEntries: Candidate[] = MOCK_HELPERS_POOL.map((result) => ({
+      result,
+      tagsByGroup: MOCK_HELPER_TAGS_BY_GROUP[result.id] ?? {},
+    }))
 
-    return pool.filter((h) => {
-      if (filters.server && h.server !== filters.server) return false
-      if (filters.class && h.class !== filters.class) return false
-      if (filters.minLevel && h.level < Number(filters.minLevel)) return false
-      return true
-    })
+    const pool = [...poolEntries, ...liveHelpers]
+
+    return pool
+      .filter(({ result: h, tagsByGroup }) => {
+        if (filters.server && h.server !== filters.server) return false
+        if (filters.class && h.class !== filters.class) return false
+        if (filters.minLevel && h.level < Number(filters.minLevel)) return false
+        if (!h.purposes.some((p) => filters.purposes.includes(p))) return false
+        if (filters.tags.length > 0 && filters.purposes.length === 1) {
+          const group = tagGroup(filters.purposes[0])
+          const characterTagSlugs = new Set(
+            (tagsByGroup[group] ?? []).map(sanitizeTagSlug)
+          )
+          const matchesTag =
+            characterTagSlugs.has(SYSTEM_TAG_SLUG) ||
+            filters.tags.some((t) => characterTagSlugs.has(sanitizeTagSlug(t)))
+          if (!matchesTag) return false
+        }
+        const isFree = h.price === 0
+        if (filters.priceFilter === "free" && !isFree) return false
+        if (
+          filters.priceFilter === "max" &&
+          !isFree &&
+          !(filters.maxPrice && h.price <= Number(filters.maxPrice))
+        ) {
+          return false
+        }
+        return true
+      })
+      .map(({ result }) => result)
+  }
+
+  async searchTags(
+    token: string,
+    group: TagGroup,
+    query: string
+  ): Promise<TagSuggestion[]> {
+    await delay()
+    const db = loadDb()
+    this.resolveUserId(db, token)
+    const q = sanitizeTagSlug(query)
+    return MOCK_TAG_DICTIONARY[group].filter((tag) =>
+      q ? sanitizeTagSlug(tag.label).includes(q) : true
+    )
   }
 
   async searchJobHelpers(
@@ -606,10 +677,28 @@ export class MockApiClient implements ApiClient {
       requesterCharacterLevel: requesterCharacter.level,
       // Same 0-xp mock limitation as searchHelpers/getLeaderboard.
       requesterXp: 0,
-      motifCategory: input.motifCategory,
-      motifName: input.motifName,
-      slots: input.slots,
-      slotsRemaining: input.slots,
+      // Job requests have no motif/tags/slots concept — null/1 on that
+      // branch, mirrors dofusin-api's routes/help-requests.ts.
+      motifCategory: input.targetType === "character" ? input.motifCategory : null,
+      // The single tag the requester picked doubles as the historical "why"
+      // label (no separate free-text field anymore).
+      motifName: input.targetType === "character" ? input.targetTags[0] : null,
+      slots: input.targetType === "character" ? input.slots : 1,
+      slotsRemaining: input.targetType === "character" ? input.slots : 1,
+      // The requester's single motif doubles as the purpose filter — no
+      // separate "who to notify by purpose" input. Stored as the PAIRED
+      // purpose (mirrors dofusin-api's routes/help-requests.ts) so matching
+      // stays a plain overlap check.
+      targetPurposes:
+        input.targetType === "character"
+          ? [pairedPurpose(input.motifCategory)]
+          : [],
+      targetMaxPrice:
+        input.targetType === "character" ? (input.targetMaxPrice ?? null) : null,
+      targetTags:
+        input.targetType === "character"
+          ? [sanitizeTagSlug(input.targetTags[0])]
+          : [],
       status: "OPEN",
       acceptances: [],
       createdAt: new Date().toISOString(),

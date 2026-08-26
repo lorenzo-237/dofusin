@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api"
-import { motifCategoryLabel } from "@/lib/game-data"
+import { purposeLabel } from "@/lib/game-data"
 import type { HelpRequest, HelpRequestAcceptance } from "@/lib/types"
 
 interface MyHelpRequestCardProps {
@@ -46,9 +46,11 @@ export function MyHelpRequestCard({ request }: MyHelpRequestCardProps) {
           <HelpRequestStatusBadge status={request.status} />
         </div>
       </div>
-      <div className="mb-2 text-[11px] text-muted-foreground">
-        {motifCategoryLabel(request.motifCategory)} · {request.motifName}
-      </div>
+      {request.motifCategory ? (
+        <div className="mb-2 text-[11px] text-muted-foreground">
+          {purposeLabel(request.motifCategory)} · {request.motifName}
+        </div>
+      ) : null}
 
       {request.acceptances.length > 0 ? (
         <div className="flex flex-col gap-2">

@@ -19,7 +19,7 @@ function isHelpRequestsTab(value: unknown): value is HelpRequestsTab {
 }
 
 export const Route = createFileRoute("/_authenticated/help-requests")({
-  staticData: { title: "Entraide" },
+  staticData: { title: "Réseau" },
   validateSearch: (
     search: Record<string, unknown>
   ): { tab?: HelpRequestsTab } => ({

@@ -3,7 +3,7 @@ import { HelpRequestStatusBadge } from "@/components/help-requests/help-request-
 import { HelpRequestTargetBadge } from "@/components/help-requests/help-request-target-badge"
 import { CopyCommandButton } from "@/components/shared/copy-command-button"
 import { useAuth } from "@/context/auth-context"
-import { motifCategoryLabel } from "@/lib/game-data"
+import { purposeLabel } from "@/lib/game-data"
 import { buildHelperIntroMessage } from "@/lib/help-request-message"
 import type { HelpRequestAcceptanceView } from "@/lib/types"
 
@@ -39,9 +39,11 @@ export function AcceptedHelpRequestCard({
         </div>
         <HelpRequestStatusBadge status={request.status} />
       </div>
-      <div className="mb-2 text-[11px] text-muted-foreground">
-        {motifCategoryLabel(request.motifCategory)} · {request.motifName}
-      </div>
+      {request.motifCategory ? (
+        <div className="mb-2 text-[11px] text-muted-foreground">
+          {purposeLabel(request.motifCategory)} · {request.motifName}
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <HelpRequestContact

@@ -9,12 +9,14 @@ import { JobAvailabilityList } from "@/components/availability/job-availability-
 import { ServerSelect } from "@/components/shared/server-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/context/auth-context"
+import { AVAILABILITY_PURPOSES, TAG_GROUPS } from "@/lib/game-data"
 import { getLastServer, setLastServer } from "@/lib/last-selection-store"
 import type {
   AvailabilityInput,
   Character,
   Job,
   JobAvailabilityInput,
+  TagGroup,
 } from "@/lib/types"
 
 export const Route = createFileRoute("/_authenticated/availability")({
@@ -52,10 +54,21 @@ function AvailabilityScreen() {
     if (existing) {
       void removeAvailability(character.id)
     } else {
+      // Purposes are required — default to all of them (like free:true is
+      // already the default) rather than blocking activation until the
+      // user picks one; they narrow it down right after if they want to.
+      // Every resulting group needs at least one tag too (see
+      // AvailabilityInput.tagsByGroup) — default to "Tous" for each,
+      // mirroring the same "broadest default, narrow down after" idea.
+      const tagsByGroup = Object.fromEntries(
+        TAG_GROUPS.map((group) => [group, ["Tous"]])
+      ) as Record<TagGroup, string[]>
       void setAvailability({
         characterId: character.id,
         free: true,
         price: null,
+        purposes: AVAILABILITY_PURPOSES.map((p) => p.value),
+        tagsByGroup,
       })
     }
   }
@@ -70,6 +83,8 @@ function AvailabilityScreen() {
       characterId,
       free: existing.free,
       price: existing.price,
+      purposes: existing.purposes,
+      tagsByGroup: existing.tagsByGroup,
       ...patch,
     })
   }

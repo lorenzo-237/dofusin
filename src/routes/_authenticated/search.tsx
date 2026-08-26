@@ -20,11 +20,23 @@ function SearchScreen() {
     server: getLastServer(),
     class: "",
     minLevel: "",
+    purposes: [],
+    tags: [],
+    priceFilter: "any",
+    maxPrice: "",
   })
   const [results, setResults] = React.useState<HelperSearchResult[]>([])
   const [isPending, startTransition] = React.useTransition()
+  const hasPurpose = filters.purposes.length > 0
 
   React.useEffect(() => {
+    // Nothing to fetch while no motif is selected — with enough dispos,
+    // "show everything" is unmanageable to browse/sort (see
+    // docs/availability-and-search.md), so the app requires an explicit
+    // choice instead of defaulting to "tous". Stale `results` are simply
+    // never rendered in that case (see hasPurpose below), no need to clear
+    // them here.
+    if (!hasPurpose) return
     let cancelled = false
     startTransition(async () => {
       const data = await getApiClient().searchHelpers(filters)
@@ -33,7 +45,7 @@ function SearchScreen() {
     return () => {
       cancelled = true
     }
-  }, [filters, startTransition])
+  }, [filters, hasPurpose, startTransition])
 
   return (
     <div className="pt-1">
@@ -57,7 +69,13 @@ function SearchScreen() {
               if (patch.server) setLastServer(patch.server)
             }}
           />
-          <SearchResultsList results={results} isLoading={isPending} />
+          {hasPurpose ? (
+            <SearchResultsList results={results} isLoading={isPending} />
+          ) : (
+            <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+              Choisis au moins un motif pour lancer la recherche.
+            </p>
+          )}
         </TabsContent>
 
         <TabsContent value="jobs">

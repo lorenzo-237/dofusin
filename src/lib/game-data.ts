@@ -1,3 +1,5 @@
+import type { AvailabilityPurpose, TagGroup } from "@/lib/types"
+
 export const SERVERS_BY_CATEGORY = {
   Dofus: [
     "Brial",
@@ -176,6 +178,24 @@ function slugify(value: string): string {
     .replace(/(^-|-$)/g, "")
 }
 
+// Mirrors dofusin-api's SYSTEM_TAG_SLUG in lib/text.ts — the reserved tag
+// meaning "any tag in this group".
+export const SYSTEM_TAG_SLUG = "tous"
+
+// Comparison key for tag dedup — mirrors dofusin-api's sanitizeTagSlug in
+// lib/text.ts exactly (keeps spaces, unlike slugify() above which is a URL
+// slug). Used for local dedup/preview only; the server is the source of
+// truth for what actually gets stored.
+export function sanitizeTagSlug(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(COMBINING_DIACRITICS_PATTERN, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+}
+
 // Icons live in `public/classes/<slug>.png` (see public/classes/README.md)
 // so they can be dropped in without any code change.
 export function classIcon(cls: string): string {
@@ -186,18 +206,90 @@ export function characterInitial(name: string): string {
   return (name || "?").charAt(0).toUpperCase()
 }
 
-// Motif categories for a HelpRequest ("Demander" form) — value matches
-// HelpRequestMotifCategory in lib/types.ts.
-export const HELP_REQUEST_MOTIF_CATEGORIES = [
+// What a character is available FOR (Disponibilité screen, multi-select) —
+// value matches AvailabilityPurpose in lib/types.ts. Also reused as-is for
+// a HelpRequest's own single "motif de la demande" (HelpRequestMotifCategory
+// is an alias of AvailabilityPurpose — deliberately the same list, see that
+// type's comment): the requester's one recruiting reason doubles as the
+// purpose filter for who gets notified, no separate picker for each.
+//
+// Labels are written to make sense in BOTH contexts unambiguously ("Propose
+// du PL" reads fine whether it's your own dispo or your request's motif) —
+// that's exactly why PL/passage are split into offre/recherche pairs instead
+// of one ambiguous "PL" value, see AvailabilityPurpose.
+export const AVAILABILITY_PURPOSES = [
   { value: "quete", label: "Quête" },
   { value: "farm", label: "Farm" },
-  { value: "donjon", label: "Donjon" },
+  { value: "donjon_equipe", label: "Donjon en équipe" },
+  { value: "pl_offre", label: "Propose du PL" },
+  { value: "pl_recherche", label: "Cherche du PL" },
+  { value: "passage_offre", label: "Fait passer un donjon" },
+  { value: "passage_recherche", label: "Cherche un passage" },
   { value: "autre", label: "Autre" },
 ] as const
 
-export function motifCategoryLabel(category: string): string {
+// Mirrors dofusin-api's pairedPurpose() in schemas/availability.ts — used
+// by the mock API client (createHelpRequest has no real server to resolve
+// this server-side) so mock-mode HelpRequest matching behaves the same as
+// the real backend: a request motivated by "pl_offre" notifies dispos
+// declaring "pl_recherche", not other "pl_offre" ones.
+const PAIRED_PURPOSE: Record<AvailabilityPurpose, AvailabilityPurpose> = {
+  quete: "quete",
+  farm: "farm",
+  donjon_equipe: "donjon_equipe",
+  pl_offre: "pl_recherche",
+  pl_recherche: "pl_offre",
+  passage_offre: "passage_recherche",
+  passage_recherche: "passage_offre",
+  autre: "autre",
+}
+
+export function pairedPurpose(purpose: AvailabilityPurpose): AvailabilityPurpose {
+  return PAIRED_PURPOSE[purpose]
+}
+
+export function purposeLabel(purpose: string): string {
   return (
-    HELP_REQUEST_MOTIF_CATEGORIES.find((c) => c.value === category)?.label ??
-    category
+    AVAILABILITY_PURPOSES.find((p) => p.value === purpose)?.label ?? purpose
   )
+}
+
+// Tags (community dictionary, see TagSuggestion in lib/types.ts) are scoped
+// to a group rather than the raw purpose above — mirrors tagGroup() in
+// dofusin-api's schemas/availability.ts exactly. pl_offre/pl_recherche (and
+// passage_offre/passage_recherche) share one dictionary since a tag like
+// "Bouftou Royal" means the same thing on either side of that pairing —
+// lets the UI show a single "Tags PL" button when either purpose is
+// checked, instead of two redundant ones.
+export const TAG_GROUPS: readonly TagGroup[] = [
+  "quete",
+  "farm",
+  "donjon_equipe",
+  "pl",
+  "passage",
+  "autre",
+]
+
+const TAG_GROUP_BY_PURPOSE: Record<AvailabilityPurpose, TagGroup> = {
+  quete: "quete",
+  farm: "farm",
+  donjon_equipe: "donjon_equipe",
+  pl_offre: "pl",
+  pl_recherche: "pl",
+  passage_offre: "passage",
+  passage_recherche: "passage",
+  autre: "autre",
+}
+
+export function tagGroup(purpose: AvailabilityPurpose): TagGroup {
+  return TAG_GROUP_BY_PURPOSE[purpose]
+}
+
+export const TAG_GROUP_LABELS: Record<TagGroup, string> = {
+  quete: "Quête",
+  farm: "Farm",
+  donjon_equipe: "Donjon en équipe",
+  pl: "PL",
+  passage: "Passage de donjon",
+  autre: "Autre",
 }

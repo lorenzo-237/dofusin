@@ -1,8 +1,11 @@
 import { AvailabilityPriceInput } from "@/components/availability/availability-price-input"
 import { ClassAvatar, ClassIcon } from "@/components/shared/class-avatar"
+import { MultiCategoryPicker } from "@/components/shared/multi-category-picker"
+import { TagPickerDialog } from "@/components/shared/tag-picker-dialog"
 import { Switch } from "@/components/ui/switch"
+import { AVAILABILITY_PURPOSES, TAG_GROUP_LABELS, tagGroup } from "@/lib/game-data"
 import { cn } from "@/lib/utils"
-import type { Availability, AvailabilityInput, Character } from "@/lib/types"
+import type { Availability, AvailabilityInput, Character, TagGroup } from "@/lib/types"
 
 interface CharacterAvailabilityCardProps {
   character: Character
@@ -18,6 +21,12 @@ export function CharacterAvailabilityCard({
   onFieldChange,
 }: CharacterAvailabilityCardProps) {
   const isOn = availability != null
+  // Every tag group with at least one checked purpose — one button per
+  // group, not per purpose (see TagGroup): checking both pl_offre and
+  // pl_recherche only needs one "Tags PL" button, not two redundant ones.
+  const activeGroups: TagGroup[] = isOn
+    ? [...new Set(availability.purposes.map(tagGroup))]
+    : []
 
   return (
     <div className="rounded-2xl border border-border bg-card p-3">
@@ -70,6 +79,55 @@ export function CharacterAvailabilityCard({
               price={availability.price}
               onPriceChange={(price) => onFieldChange({ price })}
             />
+          ) : null}
+          <div className="mt-1 flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              Dispo pour
+            </span>
+            <MultiCategoryPicker
+              options={AVAILABILITY_PURPOSES}
+              value={availability.purposes}
+              onValueChange={(purposes) => {
+                // At least one is required (server-enforced too) — block
+                // deselecting the last one rather than letting the save
+                // fail silently, since this screen has no error toasts.
+                if (purposes.length === 0) return
+                void onFieldChange({ purposes })
+              }}
+            />
+          </div>
+          {activeGroups.length > 0 ? (
+            <div className="mt-1 flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Tags — au moins un par motif (ou « Tous »)
+              </span>
+              <div className="flex flex-col gap-1.5">
+                {activeGroups.map((group) => {
+                  const tags = availability.tagsByGroup[group] ?? []
+                  return (
+                    <TagPickerDialog
+                      key={group}
+                      group={group}
+                      value={tags}
+                      triggerLabel={`${TAG_GROUP_LABELS[group]} : ${
+                        tags.length > 0
+                          ? `${tags.length} tag${tags.length > 1 ? "s" : ""}`
+                          : "aucun tag ⚠️"
+                      }`}
+                      triggerClassName={
+                        tags.length === 0 ? "border-destructive text-destructive" : undefined
+                      }
+                      onValueChange={(labels) => {
+                        if (labels.length === 0) return
+                        void onFieldChange({
+                          tagsByGroup: { ...availability.tagsByGroup, [group]: labels },
+                        })
+                      }}
+                    />
+                  )
+                })}
+              </div>
+            </div>
           ) : null}
         </div>
       ) : null}
