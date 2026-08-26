@@ -35,10 +35,6 @@ function HomeScreen() {
           accent="info"
         />
       </div>
-
-      <div className="mb-2 font-heading text-[15px] font-bold">
-        Rechercher le BG ultime
-      </div>
       <div className="mb-3">
         <CreateHelpRequestCard />
       </div>
