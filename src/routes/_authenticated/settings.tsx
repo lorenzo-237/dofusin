@@ -2,11 +2,14 @@ import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
+import { MultiCategoryPicker } from "@/components/shared/multi-category-picker"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/context/auth-context"
 import { ApiError } from "@/lib/api/api-client"
 import { getApiClient } from "@/lib/api"
+import { GAME_OPTIONS, type ServerCategory } from "@/lib/game-data"
+import { getSelectedGames, setSelectedGames } from "@/lib/selected-games-store"
 import {
   getMinimizeBehavior,
   setMinimizeBehavior,
@@ -43,12 +46,21 @@ function SettingsScreen() {
   const [behavior, setBehavior] = React.useState<MinimizeBehavior>(() =>
     getMinimizeBehavior()
   )
+  const [games, setGames] = React.useState(() => getSelectedGames())
   const [feedbackMessage, setFeedbackMessage] = React.useState("")
   const [isSending, setIsSending] = React.useState(false)
 
   const handleChange = (value: MinimizeBehavior) => {
     setBehavior(value)
     setMinimizeBehavior(value)
+  }
+
+  const handleGamesChange = (next: ServerCategory[]) => {
+    // At least one game must stay selected — same guard as onboarding's
+    // games picker (selected-games-store.ts).
+    if (next.length === 0) return
+    setGames(next)
+    setSelectedGames(next)
   }
 
   const handleSendFeedback = async () => {
@@ -69,6 +81,21 @@ function SettingsScreen() {
 
   return (
     <div className="pt-1">
+      <div className="mb-2.5 font-heading text-[15px] font-bold">
+        Mes jeux
+      </div>
+      <p className="mb-2.5 text-[13px] text-muted-foreground">
+        Filtre les serveurs proposés partout dans l'app. Au moins un jeu doit
+        rester sélectionné.
+      </p>
+      <MultiCategoryPicker
+        options={GAME_OPTIONS}
+        value={games}
+        onValueChange={handleGamesChange}
+        showCheckIcon
+        className="mb-6"
+      />
+
       <div className="mb-2.5 font-heading text-[15px] font-bold">
         Bouton réduire
       </div>

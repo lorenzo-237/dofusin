@@ -44,6 +44,14 @@ export function serverCategory(server: string): ServerCategory {
   return categoryOf(SERVERS_BY_CATEGORY, server)
 }
 
+// A "game" is just a server category (Dofus/Dofus Retro/Dofus Touch) — same
+// values, reused as-is for the "which games do you play" picker (onboarding
+// + Paramètres, see selected-games-store.ts) rather than introducing a
+// separate parallel type.
+export const GAME_OPTIONS: { value: ServerCategory; label: string }[] = (
+  Object.keys(SERVERS_BY_CATEGORY) as ServerCategory[]
+).map((game) => ({ value: game, label: game }))
+
 export const CLASSES = [
   "Cra",
   "Ecaflip",

@@ -1,3 +1,5 @@
+import { Check } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 
 interface MultiCategoryPickerProps<C extends string> {
@@ -5,6 +7,10 @@ interface MultiCategoryPickerProps<C extends string> {
   value: C[]
   onValueChange: (values: C[]) => void
   className?: string
+  // Off by default (existing chip rows — availability purposes/filters —
+  // already convey selection via color alone). Opt in for pickers where a
+  // checkmark reads clearer, e.g. "quels jeux tu joues".
+  showCheckIcon?: boolean
 }
 
 /**
@@ -20,6 +26,7 @@ export function MultiCategoryPicker<C extends string>({
   value,
   onValueChange,
   className,
+  showCheckIcon = false,
 }: MultiCategoryPickerProps<C>) {
   const toggle = (option: C) => {
     onValueChange(
@@ -40,12 +47,13 @@ export function MultiCategoryPicker<C extends string>({
             aria-pressed={isSelected}
             onClick={() => toggle(option.value)}
             className={cn(
-              "rounded-xl border px-2.5 py-1.5 text-[13px] font-bold transition-colors",
+              "flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[13px] font-bold transition-colors",
               isSelected
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-muted text-muted-foreground"
             )}
           >
+            {showCheckIcon && isSelected ? <Check className="size-3.5" /> : null}
             {option.label}
           </button>
         )
