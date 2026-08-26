@@ -4,6 +4,7 @@ import { UserRound } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
+import { useUserProfileDialog } from "@/context/user-profile-dialog-context"
 import { getApiClient } from "@/lib/api"
 import type { LeaderboardPage } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -23,6 +24,7 @@ const EMPTY_PAGE: LeaderboardPage = {
 
 function ClassementScreen() {
   const { user, token } = useAuth()
+  const { openUserProfile } = useUserProfileDialog()
   const [page, setPage] = React.useState(1)
   const [leaderboard, setLeaderboard] = React.useState<LeaderboardPage>(EMPTY_PAGE)
   const [isPending, startTransition] = React.useTransition()
@@ -49,44 +51,56 @@ function ClassementScreen() {
 
   return (
     <div className="flex flex-col gap-2 pt-1">
-      {leaderboard.items.map((entry, index) => (
-        <Link
-          key={entry.id}
-          to={entry.id === user?.id ? "/profil" : "/profil/$userId"}
-          params={entry.id === user?.id ? undefined : { userId: entry.id }}
-          className={cn(
-            "flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors hover:border-primary/60",
-            entry.id === user?.id
-              ? "border-primary bg-primary/5"
-              : "border-border bg-card"
-          )}
-        >
-          <span className="w-8 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground">
-            {(leaderboard.page - 1) * leaderboard.pageSize + index + 1}
-          </span>
+      {leaderboard.items.map((entry, index) => {
+        const isSelf = entry.id === user?.id
+        const rowClassName = cn(
+          "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors hover:border-primary/60",
+          isSelf ? "border-primary bg-primary/5" : "border-border bg-card"
+        )
+        const content = (
+          <>
+            <span className="w-8 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground">
+              {(leaderboard.page - 1) * leaderboard.pageSize + index + 1}
+            </span>
 
-          {entry.avatarUrl ? (
-            <img
-              src={entry.avatarUrl}
-              alt={entry.username}
-              className="size-10 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <UserRound className="size-5" />
+            {entry.avatarUrl ? (
+              <img
+                src={entry.avatarUrl}
+                alt={entry.username}
+                className="size-10 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <UserRound className="size-5" />
+              </div>
+            )}
+
+            <div className="flex flex-col">
+              <span className="text-sm font-bold text-foreground">
+                {entry.username}
+              </span>
+              <span className="text-[13px] text-muted-foreground">
+                {entry.xp} xp
+              </span>
             </div>
-          )}
+          </>
+        )
 
-          <div className="flex flex-col">
-            <span className="text-sm font-bold text-foreground">
-              {entry.username}
-            </span>
-            <span className="text-[13px] text-muted-foreground">
-              {entry.xp} xp
-            </span>
-          </div>
-        </Link>
-      ))}
+        return isSelf ? (
+          <Link key={entry.id} to="/profil" className={rowClassName}>
+            {content}
+          </Link>
+        ) : (
+          <button
+            key={entry.id}
+            type="button"
+            onClick={() => openUserProfile(entry.id)}
+            className={rowClassName}
+          >
+            {content}
+          </button>
+        )
+      })}
 
       {leaderboard.totalPages > 1 ? (
         <div className="mt-2 flex items-center justify-between gap-2">

@@ -6,6 +6,7 @@ import { JobSearchPanel } from "@/components/search/job-search-panel"
 import { SearchFiltersCard } from "@/components/search/search-filters-card"
 import { SearchResultsList } from "@/components/search/search-results-list"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useAuth } from "@/context/auth-context"
 import { getApiClient } from "@/lib/api"
 import { getLastServer, setLastServer } from "@/lib/last-selection-store"
 import type { HelperSearchResult, SearchFilters } from "@/lib/types"
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/search")({
 })
 
 function SearchScreen() {
+  const { token } = useAuth()
   const [filters, setFilters] = React.useState<SearchFilters>({
     server: getLastServer(),
     class: "",
@@ -36,16 +38,16 @@ function SearchScreen() {
     // choice instead of defaulting to "tous". Stale `results` are simply
     // never rendered in that case (see hasPurpose below), no need to clear
     // them here.
-    if (!hasPurpose) return
+    if (!hasPurpose || !token) return
     let cancelled = false
     startTransition(async () => {
-      const data = await getApiClient().searchHelpers(filters)
+      const data = await getApiClient().searchHelpers(token, filters)
       if (!cancelled) setResults(data)
     })
     return () => {
       cancelled = true
     }
-  }, [filters, hasPurpose, startTransition])
+  }, [token, filters, hasPurpose, startTransition])
 
   return (
     <div className="pt-1">

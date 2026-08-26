@@ -1,8 +1,7 @@
-import { Link } from "@tanstack/react-router"
-
 import { ClassIcon } from "@/components/shared/class-avatar"
 import { CopyCommandButton } from "@/components/shared/copy-command-button"
 import { Badge } from "@/components/ui/badge"
+import { useUserProfileDialog } from "@/context/user-profile-dialog-context"
 import { jobColor, purposeLabel } from "@/lib/game-data"
 import type { HelperSearchResult } from "@/lib/types"
 
@@ -11,6 +10,7 @@ interface SearchResultItemProps {
 }
 
 export function SearchResultItem({ result }: SearchResultItemProps) {
+  const { openUserProfile } = useUserProfileDialog()
   const priceLabel = result.price ? `${result.price} k` : "Gratuit"
   const sortedJobs = [...result.jobs].sort((a, b) =>
     a.job.localeCompare(b.job, "fr")
@@ -22,13 +22,13 @@ export function SearchResultItem({ result }: SearchResultItemProps) {
         <ClassIcon characterClass={result.class} className="size-9" />
         <div className="flex-1">
           <div className="flex items-center gap-1.5">
-            <Link
-              to="/profil/$userId"
-              params={{ userId: result.userId }}
+            <button
+              type="button"
+              onClick={() => openUserProfile(result.userId)}
               className="text-sm font-bold hover:underline"
             >
               {result.name}
-            </Link>
+            </button>
             <Badge className="h-5 rounded-full px-2 text-[11px] font-bold">
               Niv. {result.level}
             </Badge>

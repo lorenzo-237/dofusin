@@ -1,7 +1,6 @@
-import { Link } from "@tanstack/react-router"
-
 import { ClassIcon } from "@/components/shared/class-avatar"
 import { Badge } from "@/components/ui/badge"
+import { useUserProfileDialog } from "@/context/user-profile-dialog-context"
 import { jobColor } from "@/lib/game-data"
 
 interface HelpRequestContactProps {
@@ -17,9 +16,9 @@ interface HelpRequestContactProps {
   jobName?: string | null
   jobLevel?: number | null
   // The OTHER party's account id — omitted for "Moi" rows (no point linking
-  // to your own profile from your own card). When present, the name links
-  // to their public profile (see routes/_authenticated/profil.$userId.tsx),
-  // the only place to reach the "Signaler" button.
+  // to your own profile from your own card). When present, the name opens
+  // their public profile in a modal (see UserProfileDialog), the only place
+  // to reach the "Signaler" button.
   userId?: string
 }
 
@@ -40,6 +39,7 @@ export function HelpRequestContact({
   jobLevel,
   userId,
 }: HelpRequestContactProps) {
+  const { openUserProfile } = useUserProfileDialog()
   if (!characterName) return null
 
   return (
@@ -52,13 +52,13 @@ export function HelpRequestContact({
           <ClassIcon characterClass={characterClass} className="size-5" />
         ) : null}
         {userId ? (
-          <Link
-            to="/profil/$userId"
-            params={{ userId }}
-            className="flex-1 truncate text-[13px] font-bold hover:underline"
+          <button
+            type="button"
+            onClick={() => openUserProfile(userId)}
+            className="flex-1 truncate text-left text-[13px] font-bold hover:underline"
           >
             {characterName}
-          </Link>
+          </button>
         ) : (
           <span className="flex-1 truncate text-[13px] font-bold">
             {characterName}

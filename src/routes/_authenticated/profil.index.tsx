@@ -1,43 +1,33 @@
 import * as React from "react"
-import { createFileRoute, Navigate, useParams } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 
 import { StatCard } from "@/components/home/stat-card"
 import { ProfileHeader } from "@/components/profile/profile-header"
-import { ReportUserDialog } from "@/components/shared/report-user-dialog"
 import { useAuth } from "@/context/auth-context"
 import { getApiClient } from "@/lib/api"
-import type { PublicProfile } from "@/lib/types"
+import type { Profile } from "@/lib/types"
 
-export const Route = createFileRoute("/_authenticated/profil/$userId")({
+export const Route = createFileRoute("/_authenticated/profil/")({
   staticData: { title: "Profil" },
-  component: PublicProfileScreen,
+  component: ProfilScreen,
 })
 
-function PublicProfileScreen() {
-  const { userId } = useParams({ from: "/_authenticated/profil/$userId" })
-  const { user, token } = useAuth()
-  const [profile, setProfile] = React.useState<PublicProfile | null>(null)
+function ProfilScreen() {
+  const { token, characters, jobs } = useAuth()
+  const [profile, setProfile] = React.useState<Profile | null>(null)
   const [isPending, startTransition] = React.useTransition()
 
   React.useEffect(() => {
     if (!token) return
     let cancelled = false
     startTransition(async () => {
-      const next = await getApiClient().getUserProfile(token, userId)
+      const next = await getApiClient().getProfile(token)
       if (!cancelled) setProfile(next)
     })
     return () => {
       cancelled = true
     }
-  }, [token, userId, startTransition])
-
-  // Visiting your own id here (e.g. a stale link) shows the existing
-  // self-view instead — no "Signaler" button makes sense on your own
-  // profile, and that screen already has richer stats (character/job
-  // counts, strikes) this public view deliberately omits.
-  if (user && userId === user.id) {
-    return <Navigate to="/profil" />
-  }
+  }, [token, startTransition])
 
   if (isPending || !profile) {
     return (
@@ -58,12 +48,17 @@ function PublicProfileScreen() {
       <div className="flex rounded-2xl border border-border bg-card">
         <StatCard label="XP" value={profile.xp} accent="primary" />
         <StatCard label="Rang" value={profile.rank} accent="accent" />
+        <StatCard label="Personnages" value={characters.length} accent="info" />
+        <StatCard label="Métiers" value={jobs.length} accent="primary" />
       </div>
 
-      <ReportUserDialog
-        targetUserId={profile.id}
-        targetUsername={profile.username}
-      />
+      {profile.strikes > 0 ? (
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-[13px] font-semibold text-destructive">
+          {profile.strikes} avertissement
+          {profile.strikes > 1 ? "s" : ""} reçu
+          {profile.strikes > 1 ? "s" : ""} suite à un litige.
+        </div>
+      ) : null}
     </div>
   )
 }

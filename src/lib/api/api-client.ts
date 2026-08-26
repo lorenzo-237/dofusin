@@ -99,7 +99,10 @@ export interface ApiClient {
   reactivateJobAvailabilities(token: string): Promise<JobAvailability[]>
   deactivateJobAvailabilities(token: string): Promise<void>
 
-  searchHelpers(filters: SearchFilters): Promise<HelperSearchResult[]>
+  searchHelpers(
+    token: string,
+    filters: SearchFilters
+  ): Promise<HelperSearchResult[]>
 
   // Autocomplete for the community tag dictionary (see TagSuggestion) —
   // used by the "pick/add tags" modal wherever a tag group is relevant
@@ -114,7 +117,10 @@ export interface ApiClient {
   // Server + job are both required (see JobSearchFilters) — unlike
   // searchHelpers there's no "browse everything" mode, you look up one
   // specific job on one specific server.
-  searchJobHelpers(filters: JobSearchFilters): Promise<JobSearchResult[]>
+  searchJobHelpers(
+    token: string,
+    filters: JobSearchFilters
+  ): Promise<JobSearchResult[]>
 
   // "Recherche intelligente" — see HelpRequest in lib/types.ts. Live
   // delivery happens over WebSocket (src/lib/ws-client.ts); these REST

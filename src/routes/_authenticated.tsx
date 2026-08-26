@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-
 
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { useAuth } from "@/context/auth-context"
+import { UserProfileDialogProvider } from "@/context/user-profile-dialog-context"
 import { getSession } from "@/lib/auth-store"
 
 export const Route = createFileRoute("/_authenticated")({
@@ -29,11 +30,13 @@ function AuthenticatedLayout() {
   }, [charactersLoaded, characters.length, navigate])
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex-1 overflow-y-auto px-5 pt-4 pb-4">
-        <Outlet />
+    <UserProfileDialogProvider>
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto px-5 pt-4 pb-4">
+          <Outlet />
+        </div>
+        <BottomNav />
       </div>
-      <BottomNav />
-    </div>
+    </UserProfileDialogProvider>
   )
 }

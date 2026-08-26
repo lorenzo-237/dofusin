@@ -232,7 +232,10 @@ export class HttpApiClient implements ApiClient {
   // Not in the cahier des charges: each result also carries `jobs`, the
   // helper's account-wide job levels for that server (see Job in
   // lib/types.ts), so the backend must join them in alongside the row.
-  searchHelpers(filters: SearchFilters): Promise<HelperSearchResult[]> {
+  searchHelpers(
+    token: string,
+    filters: SearchFilters
+  ): Promise<HelperSearchResult[]> {
     const params = new URLSearchParams()
     if (filters.server) params.set("server", filters.server)
     if (filters.class) params.set("class", filters.class)
@@ -251,20 +254,26 @@ export class HttpApiClient implements ApiClient {
     }
     const query = params.toString()
     return request<HelperSearchResult[]>(
-      `/helpers${query ? `?${query}` : ""}`
+      `/helpers${query ? `?${query}` : ""}`,
+      { token }
     )
   }
 
   // Not in the cahier des charges: a whole new endpoint for browsing jobs
   // that were explicitly marked available for hire (JobAvailability),
   // distinct from /helpers which lists characters.
-  searchJobHelpers(filters: JobSearchFilters): Promise<JobSearchResult[]> {
+  searchJobHelpers(
+    token: string,
+    filters: JobSearchFilters
+  ): Promise<JobSearchResult[]> {
     const params = new URLSearchParams({
       server: filters.server,
       job: filters.job,
     })
     if (filters.minLevel) params.set("minLevel", filters.minLevel)
-    return request<JobSearchResult[]>(`/job-helpers?${params.toString()}`)
+    return request<JobSearchResult[]>(`/job-helpers?${params.toString()}`, {
+      token,
+    })
   }
 
   searchTags(

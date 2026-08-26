@@ -513,9 +513,13 @@ export class MockApiClient implements ApiClient {
     saveDb(db)
   }
 
-  async searchHelpers(filters: SearchFilters): Promise<HelperSearchResult[]> {
+  async searchHelpers(
+    token: string,
+    filters: SearchFilters
+  ): Promise<HelperSearchResult[]> {
     await delay()
     const db = loadDb()
+    const userId = this.resolveUserId(db, token)
     const today = todayISODate()
 
     // Paired with a group-scoped tag lookup (tagsByGroup) alongside each
@@ -531,7 +535,7 @@ export class MockApiClient implements ApiClient {
       .filter((a) => a.availableDate === today)
       .map((a) => {
         const character = db.characters.find((c) => c.id === a.characterId)
-        if (!character) return null
+        if (!character || character.userId === userId) return null
         const jobs = db.jobs
           .filter(
             (j) =>
@@ -553,7 +557,7 @@ export class MockApiClient implements ApiClient {
             xp: 0,
             price: a.free ? 0 : Number(a.price) || 0,
             purposes: a.purposes,
-            tags: Object.values(a.tagsByGroup).flat(),
+            tags: [...new Set(Object.values(a.tagsByGroup).flat())],
             jobs,
           } satisfies HelperSearchResult,
           tagsByGroup: a.tagsByGroup,
@@ -613,17 +617,19 @@ export class MockApiClient implements ApiClient {
   }
 
   async searchJobHelpers(
+    token: string,
     filters: JobSearchFilters
   ): Promise<JobSearchResult[]> {
     await delay()
     const db = loadDb()
+    const userId = this.resolveUserId(db, token)
     const today = todayISODate()
 
     const liveJobHelpers: JobSearchResult[] = db.jobAvailabilities
       .filter((a) => a.availableDate === today)
       .map((a) => {
         const job = db.jobs.find((j) => j.id === a.jobId)
-        if (!job) return null
+        if (!job || job.userId === userId) return null
         const character = db.characters.find((c) => c.id === job.characterId)
         if (!character) return null
         return {

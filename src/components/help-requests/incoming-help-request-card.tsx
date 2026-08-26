@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Link } from "@tanstack/react-router"
 import { Check, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -9,6 +8,7 @@ import { ClassIcon } from "@/components/shared/class-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
+import { useUserProfileDialog } from "@/context/user-profile-dialog-context"
 import { ApiError } from "@/lib/api"
 import { purposeLabel } from "@/lib/game-data"
 import type { HelpRequest, HelpRequestResponder } from "@/lib/types"
@@ -35,6 +35,7 @@ export function IncomingHelpRequestCard({
     declineHelpRequestAndGoUnavailable,
     dismissIncomingHelpRequest,
   } = useAuth()
+  const { openUserProfile } = useUserProfileDialog()
   const [isResponding, setIsResponding] = React.useState(false)
 
   const matchingCharacters =
@@ -126,13 +127,13 @@ export function IncomingHelpRequestCard({
         />
         <div className="flex-1">
           <div className="flex items-center gap-1.5">
-            <Link
-              to="/profil/$userId"
-              params={{ userId: request.requesterId }}
+            <button
+              type="button"
+              onClick={() => openUserProfile(request.requesterId)}
               className="text-sm font-bold hover:underline"
             >
               {request.requesterCharacterName}
-            </Link>
+            </button>
             <Badge
               variant="secondary"
               className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold"
