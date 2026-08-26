@@ -19,6 +19,7 @@ import type {
   JobSearchResult,
   LeaderboardPage,
   Profile,
+  PublicProfile,
   SearchFilters,
   TagGroup,
   TagSuggestion,
@@ -163,6 +164,19 @@ export interface ApiClient {
 
   // "Profil" screen — the current user's own extended view (see Profile).
   getProfile(token: string): Promise<Profile>
+
+  // Another account's public profile — see PublicProfile. `userId` is
+  // whatever the caller has on hand (LeaderboardEntry.id,
+  // HelpRequest.requesterId, HelpRequestAcceptance.helperId,
+  // HelperSearchResult.userId — all the same account-id space).
+  getUserProfile(token: string, userId: string): Promise<PublicProfile>
+
+  // "Signaler" (see report-user-dialog.tsx) — writes to a dedicated Report
+  // row, distinct from sendFeedback below (which has no target). No read
+  // method here: nothing in this app reads reports back yet, only an admin
+  // backoffice will eventually (see dofusin-api's
+  // docs/reports-and-moderation-roadmap.md).
+  reportUser(token: string, targetUserId: string, message: string): Promise<void>
 
   // Free-text contact form (Paramètres screen) — read only via dofusin-page's
   // /admin dashboard, no in-app reading/reply flow.

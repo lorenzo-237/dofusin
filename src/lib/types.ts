@@ -123,6 +123,9 @@ export interface HelperJobLevel {
 
 export interface HelperSearchResult {
   id: string
+  // The account behind this character — distinct from `id` above, lets the
+  // frontend link to a public profile / "Signaler" (see PublicProfile).
+  userId: string
   name: string
   server: string
   class: string
@@ -417,6 +420,21 @@ export interface Profile {
   avatarUrl: string | null
   xp: number
   strikes: number
+  createdAt: string
+  rank: number
+}
+
+// Another account's profile — same as Profile minus `strikes` (never shown
+// on anyone but yourself, see the comment above) and no character/job
+// counts (the server doesn't compute those for an arbitrary account, only
+// for "me" via useAuth()'s own already-loaded lists). Viewed from
+// Classement, an Entraide card, or a Recherche result, and the only place
+// the "Signaler" button lives (see report-user-dialog.tsx).
+export interface PublicProfile {
+  id: string
+  username: string
+  avatarUrl: string | null
+  xp: number
   createdAt: string
   rank: number
 }

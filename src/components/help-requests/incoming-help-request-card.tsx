@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Link } from "@tanstack/react-router"
 import { Check, UserX, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -125,9 +126,13 @@ export function IncomingHelpRequestCard({
         />
         <div className="flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold">
+            <Link
+              to="/profil/$userId"
+              params={{ userId: request.requesterId }}
+              className="text-sm font-bold hover:underline"
+            >
               {request.requesterCharacterName}
-            </span>
+            </Link>
             <Badge
               variant="secondary"
               className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold"

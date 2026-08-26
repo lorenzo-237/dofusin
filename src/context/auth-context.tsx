@@ -25,6 +25,7 @@ import type {
 } from "@/lib/types"
 import { showNotificationPopup } from "@/lib/notification-window"
 import { onAccountBlocked } from "@/lib/account-blocked"
+import { shouldAlertForIncomingHelpRequest } from "@/lib/help-request-notification-dedup"
 import { onSessionExpired } from "@/lib/session-expiry"
 import { connectWs, disconnectWs, onWsEvent } from "@/lib/ws-client"
 
@@ -282,14 +283,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               ? prev
               : [...prev, event.payload]
           )
-          const target = describeHelpRequestTarget(event.payload)
-          toast.info(`Nouvelle demande d'aide : ${target}`, {
-            action: {
-              label: "Voir",
-              onClick: () => goToHelpRequestsRef.current("incoming"),
-            },
-          })
-          void showNotificationPopup("Demande d'aide", target, "incoming")
+          // Always update the list above regardless — only the toast/popup
+          // below are throttled, so a burst of near-identical requests
+          // (same server + class/job) never floods the alert layer while
+          // every one of them still lands in "Reçues" (see
+          // help-request-notification-dedup.ts).
+          const signature = `${event.payload.server}|${event.payload.targetType}|${
+            event.payload.targetType === "character"
+              ? (event.payload.targetClass ?? "")
+              : event.payload.targetJob
+          }`
+          if (shouldAlertForIncomingHelpRequest(signature)) {
+            const target = describeHelpRequestTarget(event.payload)
+            toast.info(`Nouvelle demande d'aide : ${target}`, {
+              action: {
+                label: "Voir",
+                onClick: () => goToHelpRequestsRef.current("incoming"),
+              },
+            })
+            void showNotificationPopup("Demande d'aide", target, "incoming")
+          }
           break
         }
         case "help-request:accepted":

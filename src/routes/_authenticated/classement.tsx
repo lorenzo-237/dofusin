@@ -1,5 +1,5 @@
 import * as React from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { UserRound } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -50,10 +50,12 @@ function ClassementScreen() {
   return (
     <div className="flex flex-col gap-2 pt-1">
       {leaderboard.items.map((entry, index) => (
-        <div
+        <Link
           key={entry.id}
+          to={entry.id === user?.id ? "/profil" : "/profil/$userId"}
+          params={entry.id === user?.id ? undefined : { userId: entry.id }}
           className={cn(
-            "flex items-center gap-3 rounded-2xl border px-4 py-3",
+            "flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors hover:border-primary/60",
             entry.id === user?.id
               ? "border-primary bg-primary/5"
               : "border-border bg-card"
@@ -83,7 +85,7 @@ function ClassementScreen() {
               {entry.xp} xp
             </span>
           </div>
-        </div>
+        </Link>
       ))}
 
       {leaderboard.totalPages > 1 ? (

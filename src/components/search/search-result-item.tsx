@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router"
+
 import { ClassIcon } from "@/components/shared/class-avatar"
 import { CopyCommandButton } from "@/components/shared/copy-command-button"
 import { Badge } from "@/components/ui/badge"
@@ -20,7 +22,13 @@ export function SearchResultItem({ result }: SearchResultItemProps) {
         <ClassIcon characterClass={result.class} className="size-9" />
         <div className="flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold">{result.name}</span>
+            <Link
+              to="/profil/$userId"
+              params={{ userId: result.userId }}
+              className="text-sm font-bold hover:underline"
+            >
+              {result.name}
+            </Link>
             <Badge className="h-5 rounded-full px-2 text-[11px] font-bold">
               Niv. {result.level}
             </Badge>

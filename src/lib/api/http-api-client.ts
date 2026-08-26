@@ -24,6 +24,7 @@ import type {
   JobSearchResult,
   LeaderboardPage,
   Profile,
+  PublicProfile,
   SearchFilters,
   TagGroup,
   TagSuggestion,
@@ -359,6 +360,22 @@ export class HttpApiClient implements ApiClient {
 
   getProfile(token: string): Promise<Profile> {
     return request<Profile>("/users/me", { token })
+  }
+
+  getUserProfile(token: string, userId: string): Promise<PublicProfile> {
+    return request<PublicProfile>(`/users/${userId}`, { token })
+  }
+
+  async reportUser(
+    token: string,
+    targetUserId: string,
+    message: string
+  ): Promise<void> {
+    await request("/reports", {
+      method: "POST",
+      token,
+      body: { targetUserId, message },
+    })
   }
 
   async sendFeedback(token: string, message: string): Promise<void> {

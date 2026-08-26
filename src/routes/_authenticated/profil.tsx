@@ -1,8 +1,8 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { UserRound } from "lucide-react"
 
 import { StatCard } from "@/components/home/stat-card"
+import { ProfileHeader } from "@/components/profile/profile-header"
 import { useAuth } from "@/context/auth-context"
 import { getApiClient } from "@/lib/api"
 import type { Profile } from "@/lib/types"
@@ -37,33 +37,13 @@ function ProfilScreen() {
     )
   }
 
-  const memberSince = new Date(profile.createdAt).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  })
-
   return (
     <div className="flex flex-col gap-4 pt-1">
-      <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card px-4 py-6">
-        {profile.avatarUrl ? (
-          <img
-            src={profile.avatarUrl}
-            alt={profile.username}
-            className="size-20 rounded-full object-cover"
-          />
-        ) : (
-          <div className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <UserRound className="size-9" />
-          </div>
-        )}
-        <span className="font-heading text-lg font-bold text-foreground">
-          {profile.username}
-        </span>
-        <span className="text-[13px] text-muted-foreground">
-          Membre depuis le {memberSince}
-        </span>
-      </div>
+      <ProfileHeader
+        username={profile.username}
+        avatarUrl={profile.avatarUrl}
+        createdAt={profile.createdAt}
+      />
 
       <div className="flex rounded-2xl border border-border bg-card">
         <StatCard label="XP" value={profile.xp} accent="primary" />

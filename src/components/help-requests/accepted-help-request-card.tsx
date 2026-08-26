@@ -60,6 +60,7 @@ export function AcceptedHelpRequestCard({
           characterClass={request.requesterCharacterClass}
           characterLevel={request.requesterCharacterLevel}
           xp={request.requesterXp}
+          userId={request.requesterId}
         />
       </div>
 

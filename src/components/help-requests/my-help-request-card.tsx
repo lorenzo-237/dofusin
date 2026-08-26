@@ -97,6 +97,7 @@ function AcceptanceRow({ acceptance }: { acceptance: HelpRequestAcceptance }) {
         xp={acceptance.helperXp}
         jobName={acceptance.helperJobName}
         jobLevel={acceptance.helperJobLevel}
+        userId={acceptance.helperId}
       />
 
       <div className="flex items-center justify-between gap-2">

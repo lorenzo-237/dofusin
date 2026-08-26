@@ -35,6 +35,7 @@ import type {
   JobSearchResult,
   LeaderboardPage,
   Profile,
+  PublicProfile,
   SearchFilters,
   TagGroup,
   TagSuggestion,
@@ -540,6 +541,7 @@ export class MockApiClient implements ApiClient {
         return {
           result: {
             id: character.id,
+            userId: character.userId,
             name: character.name,
             server: character.server,
             class: character.class,
@@ -950,6 +952,39 @@ export class MockApiClient implements ApiClient {
       strikes: 0,
       createdAt: MOCK_ACCOUNT_CREATED_AT,
       rank: 1,
+    }
+  }
+
+  // Only the single mock account (`u1`) has a real backing row — every
+  // other id a caller might pass (a MOCK_HELPERS_POOL entry's fictive
+  // `mock-hN` userId, or a made-up one) 404s, same as a real backend would
+  // for an unknown account. Rare to exercise in practice since there's only
+  // ever one real account to view in mock mode.
+  async getUserProfile(token: string, userId: string): Promise<PublicProfile> {
+    await delay()
+    const db = loadDb()
+    this.resolveUserId(db, token)
+    const user = db.users.find((u) => u.id === userId)
+    if (!user) throw new ApiError("Utilisateur introuvable.", 404)
+    return {
+      id: user.id,
+      username: user.username,
+      avatarUrl: user.avatarUrl ?? null,
+      xp: 0,
+      createdAt: MOCK_ACCOUNT_CREATED_AT,
+      rank: 1,
+    }
+  }
+
+  // Same "nothing to persist" simulation as sendFeedback below — no admin
+  // UI reads reports back in this mock (or in the real app yet), see
+  // dofusin-api's docs/reports-and-moderation-roadmap.md.
+  async reportUser(token: string, targetUserId: string): Promise<void> {
+    await delay()
+    const db = loadDb()
+    const userId = this.resolveUserId(db, token)
+    if (targetUserId === userId) {
+      throw new ApiError("Tu ne peux pas te signaler toi-même.", 400)
     }
   }
 

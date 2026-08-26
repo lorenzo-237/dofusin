@@ -45,6 +45,11 @@ const MOCK_HELPERS_SEED: MockHelperSeed[] = [
 export const MOCK_HELPERS_POOL: HelperSearchResult[] = MOCK_HELPERS_SEED.map(
   (helper) => ({
     id: helper.id,
+    // Fictive account id, distinct from the character id above — these
+    // pool entries have no backing row in the mock DB's `users`, so
+    // getUserProfile() 404s on them (see mock-api-client.ts), same as a
+    // real backend would for a made-up id.
+    userId: `mock-${helper.id}`,
     name: helper.name,
     server: helper.server,
     class: helper.class,

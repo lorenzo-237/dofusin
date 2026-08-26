@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router"
+
 import { ClassIcon } from "@/components/shared/class-avatar"
 import { Badge } from "@/components/ui/badge"
 import { jobColor } from "@/lib/game-data"
@@ -14,6 +16,11 @@ interface HelpRequestContactProps {
   xp?: number | null
   jobName?: string | null
   jobLevel?: number | null
+  // The OTHER party's account id — omitted for "Moi" rows (no point linking
+  // to your own profile from your own card). When present, the name links
+  // to their public profile (see routes/_authenticated/profil.$userId.tsx),
+  // the only place to reach the "Signaler" button.
+  userId?: string
 }
 
 /**
@@ -31,6 +38,7 @@ export function HelpRequestContact({
   xp,
   jobName,
   jobLevel,
+  userId,
 }: HelpRequestContactProps) {
   if (!characterName) return null
 
@@ -43,7 +51,19 @@ export function HelpRequestContact({
         {characterClass ? (
           <ClassIcon characterClass={characterClass} className="size-5" />
         ) : null}
-        <span className="flex-1 text-[13px] font-bold">{characterName}</span>
+        {userId ? (
+          <Link
+            to="/profil/$userId"
+            params={{ userId }}
+            className="flex-1 truncate text-[13px] font-bold hover:underline"
+          >
+            {characterName}
+          </Link>
+        ) : (
+          <span className="flex-1 truncate text-[13px] font-bold">
+            {characterName}
+          </span>
+        )}
         {characterLevel ? (
           <Badge className="h-5 shrink-0 rounded-full px-2 text-[11px] font-bold">
             Niv. {characterLevel}
