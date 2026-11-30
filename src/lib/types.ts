@@ -72,7 +72,8 @@ export type AvailabilityPurpose =
 // passage_offre/passage_recherche) share one dictionary, since a tag like
 // "Bouftou Royal" means the same thing on either side of that pairing.
 // Matches dofusin-api's tagGroup() in schemas/availability.ts.
-export type TagGroup = "quete" | "farm" | "donjon_equipe" | "pl" | "passage" | "autre"
+export type TagGroup =
+  "quete" | "farm" | "donjon_equipe" | "pl" | "passage" | "autre"
 
 // One suggestion from the shared tag dictionary (GET /api/tags). isSystem
 // is true only for the reserved "Tous" tag ("any tag in this group") —
@@ -81,6 +82,26 @@ export interface TagSuggestion {
   id: string
   label: string
   isSystem: boolean
+}
+
+// Popularity order for GET /api/tags — "usage" = how often helpers put the
+// tag on their dispo (supply, used by Recherche so a pick yields results),
+// "search" = how often it's searched/requested (demand, used by the dispo
+// screen so helpers reuse the searchers' words). See dofusin-api's
+// Tag.usageCount/searchCount.
+export type TagSort = "usage" | "search"
+
+export interface TagQuery {
+  group: TagGroup
+  query: string
+  sort: TagSort
+  page: number
+  pageSize: number
+}
+
+export interface TagPage {
+  items: TagSuggestion[]
+  hasMore: boolean
 }
 
 export interface Availability {
@@ -438,4 +459,3 @@ export interface PublicProfile {
   createdAt: string
   rank: number
 }
-

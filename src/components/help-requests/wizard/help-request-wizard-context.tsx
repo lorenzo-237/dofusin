@@ -196,7 +196,7 @@ export function HelpRequestWizardProvider({
 
       case "character-motif": {
         if (targetTags.length !== 1) {
-          setError("Choisis un tag pour préciser ta demande (ex : Bouftou Royal).")
+          setError("Précise ta demande en choisissant une option (ex : Bouftou Royal).")
           return
         }
         setError("")

@@ -10,6 +10,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc -b",
     "preview": "vite preview",
+    "tauri": "tauri",
     "tauri:dev2": "node scripts/run-second-instance.mjs"
   },
   "dependencies": {

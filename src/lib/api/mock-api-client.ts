@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/mock-data"
 import { todayISODate, yesterdayISODate } from "@/lib/date"
 import {
+  hasConflictingPurposes,
   pairedPurpose,
   sanitizeTagSlug,
   SYSTEM_TAG_SLUG,
@@ -38,7 +39,8 @@ import type {
   PublicProfile,
   SearchFilters,
   TagGroup,
-  TagSuggestion,
+  TagPage,
+  TagQuery,
   User,
 } from "@/lib/types"
 
@@ -114,12 +116,12 @@ function paginate<T extends { id: string }>(
   cursor: string | undefined,
   limit: number
 ): { items: T[]; nextCursor: string | null } {
-  const startIndex = cursor
-    ? sorted.findIndex((r) => r.id === cursor) + 1
-    : 0
+  const startIndex = cursor ? sorted.findIndex((r) => r.id === cursor) + 1 : 0
   const page = sorted.slice(startIndex, startIndex + limit)
   const nextCursor =
-    startIndex + limit < sorted.length ? page[page.length - 1]?.id ?? null : null
+    startIndex + limit < sorted.length
+      ? (page[page.length - 1]?.id ?? null)
+      : null
   return { items: page, nextCursor }
 }
 
@@ -204,9 +206,13 @@ export class MockApiClient implements ApiClient {
   private findAcceptance(
     db: MockDb,
     acceptanceId: string
-  ): { helpRequest: HelpRequest; acceptance: HelpRequestAcceptance } | undefined {
+  ):
+    | { helpRequest: HelpRequest; acceptance: HelpRequestAcceptance }
+    | undefined {
     for (const helpRequest of db.helpRequests) {
-      const acceptance = helpRequest.acceptances.find((a) => a.id === acceptanceId)
+      const acceptance = helpRequest.acceptances.find(
+        (a) => a.id === acceptanceId
+      )
       if (acceptance) return { helpRequest, acceptance }
     }
     return undefined
@@ -305,9 +311,7 @@ export class MockApiClient implements ApiClient {
 
     const existing = db.jobs.find(
       (j) =>
-        j.userId === userId &&
-        j.server === input.server &&
-        j.job === input.job
+        j.userId === userId && j.server === input.server && j.job === input.job
     )
     const job: Job = existing
       ? { ...existing, ...input }
@@ -366,9 +370,7 @@ export class MockApiClient implements ApiClient {
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
     this.assertOwnedJob(db, userId, jobId)
-    db.jobAvailabilities = db.jobAvailabilities.filter(
-      (a) => a.jobId !== jobId
-    )
+    db.jobAvailabilities = db.jobAvailabilities.filter((a) => a.jobId !== jobId)
     saveDb(db)
   }
 
@@ -385,9 +387,7 @@ export class MockApiClient implements ApiClient {
     )
   }
 
-  async reactivateJobAvailabilities(
-    token: string
-  ): Promise<JobAvailability[]> {
+  async reactivateJobAvailabilities(token: string): Promise<JobAvailability[]> {
     await delay()
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
@@ -442,6 +442,14 @@ export class MockApiClient implements ApiClient {
     const db = loadDb()
     const userId = this.resolveUserId(db, token)
     this.assertOwnedCharacter(db, userId, input.characterId)
+
+    // Mirrors dofusin-api's availabilityInputSchema refine.
+    if (hasConflictingPurposes(input.purposes)) {
+      throw new ApiError(
+        "« Propose » et « Cherche » s'excluent pour un même motif (PL ou passage).",
+        400
+      )
+    }
 
     // Rebuilt from scratch, keyed only by the groups behind an active
     // purpose — mirrors dofusin-api's availabilityInputSchema transform.
@@ -615,18 +623,23 @@ export class MockApiClient implements ApiClient {
       .map(({ result }) => result)
   }
 
-  async searchTags(
-    token: string,
-    group: TagGroup,
-    query: string
-  ): Promise<TagSuggestion[]> {
+  // shortcut: ignores query.sort (the static dictionary has no popularity
+  // counters, unlike dofusin-api's Tag.usageCount/searchCount) — fine for
+  // the handful of seed tags; port the counters here only if mock-mode
+  // sorting ever needs testing.
+  async searchTags(token: string, query: TagQuery): Promise<TagPage> {
     await delay()
     const db = loadDb()
     this.resolveUserId(db, token)
-    const q = sanitizeTagSlug(query)
-    return MOCK_TAG_DICTIONARY[group].filter((tag) =>
+    const q = sanitizeTagSlug(query.query)
+    const matching = MOCK_TAG_DICTIONARY[query.group].filter((tag) =>
       q ? sanitizeTagSlug(tag.label).includes(q) : true
     )
+    const start = (query.page - 1) * query.pageSize
+    return {
+      items: matching.slice(start, start + query.pageSize),
+      hasMore: matching.length > start + query.pageSize,
+    }
   }
 
   async searchJobHelpers(
@@ -700,7 +713,8 @@ export class MockApiClient implements ApiClient {
       requesterXp: 0,
       // Job requests have no motif/tags/slots concept — null/1 on that
       // branch, mirrors dofusin-api's routes/help-requests.ts.
-      motifCategory: input.targetType === "character" ? input.motifCategory : null,
+      motifCategory:
+        input.targetType === "character" ? input.motifCategory : null,
       // The single tag the requester picked doubles as the historical "why"
       // label (no separate free-text field anymore).
       motifName: input.targetType === "character" ? input.targetTags[0] : null,
@@ -715,7 +729,9 @@ export class MockApiClient implements ApiClient {
           ? [pairedPurpose(input.motifCategory)]
           : [],
       targetMaxPrice:
-        input.targetType === "character" ? (input.targetMaxPrice ?? null) : null,
+        input.targetType === "character"
+          ? (input.targetMaxPrice ?? null)
+          : null,
       targetTags:
         input.targetType === "character"
           ? [sanitizeTagSlug(input.targetTags[0])]
@@ -946,7 +962,12 @@ export class MockApiClient implements ApiClient {
     if (!user) throw new ApiError("Utilisateur introuvable.", 404)
     return {
       items: [
-        { id: user.id, username: user.username, avatarUrl: user.avatarUrl ?? null, xp: 0 },
+        {
+          id: user.id,
+          username: user.username,
+          avatarUrl: user.avatarUrl ?? null,
+          xp: 0,
+        },
       ],
       page: 1,
       pageSize: 100,

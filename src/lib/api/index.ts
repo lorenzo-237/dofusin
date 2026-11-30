@@ -15,7 +15,8 @@ let cachedClient: ApiClient | undefined
 export function getApiClient(): ApiClient {
   if (!cachedClient) {
     const strategy = import.meta.env.VITE_API_STRATEGY ?? "mock"
-    cachedClient = strategy === "http" ? new HttpApiClient() : new MockApiClient()
+    cachedClient =
+      strategy === "http" ? new HttpApiClient() : new MockApiClient()
   }
   return cachedClient
 }

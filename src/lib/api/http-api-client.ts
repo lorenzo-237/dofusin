@@ -26,11 +26,12 @@ import type {
   Profile,
   PublicProfile,
   SearchFilters,
-  TagGroup,
-  TagSuggestion,
+  TagPage,
+  TagQuery,
 } from "@/lib/types"
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api"
+const BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api"
 
 interface DiscordAuthResponse {
   token: string
@@ -52,7 +53,9 @@ async function request<T>(
       body: options.body ? JSON.stringify(options.body) : undefined,
     })
   } catch {
-    throw new ApiError("Impossible de contacter le serveur. Vérifie ta connexion.")
+    throw new ApiError(
+      "Impossible de contacter le serveur. Vérifie ta connexion."
+    )
   }
 
   if (!response.ok) {
@@ -76,10 +79,7 @@ async function request<T>(
       .json()
       .then((data: { message?: string }) => data.message)
       .catch(() => undefined)
-    throw new ApiError(
-      message ?? "Une erreur est survenue.",
-      response.status
-    )
+    throw new ApiError(message ?? "Une erreur est survenue.", response.status)
   }
 
   if (response.status === 204) {
@@ -100,7 +100,11 @@ export class HttpApiClient implements ApiClient {
     )
     return {
       token,
-      user: { id: user.id, username: user.username, avatarUrl: user.avatarUrl ?? undefined },
+      user: {
+        id: user.id,
+        username: user.username,
+        avatarUrl: user.avatarUrl ?? undefined,
+      },
     }
   }
 
@@ -276,14 +280,15 @@ export class HttpApiClient implements ApiClient {
     })
   }
 
-  searchTags(
-    token: string,
-    group: TagGroup,
-    query: string
-  ): Promise<TagSuggestion[]> {
-    const params = new URLSearchParams({ group })
-    if (query.trim()) params.set("q", query.trim())
-    return request<TagSuggestion[]>(`/tags?${params.toString()}`, { token })
+  searchTags(token: string, query: TagQuery): Promise<TagPage> {
+    const params = new URLSearchParams({
+      group: query.group,
+      sort: query.sort,
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+    })
+    if (query.query.trim()) params.set("q", query.query.trim())
+    return request<TagPage>(`/tags?${params.toString()}`, { token })
   }
 
   createHelpRequest(
@@ -311,9 +316,12 @@ export class HttpApiClient implements ApiClient {
     cursor?: string
   ): Promise<HelpRequestAcceptancePage> {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
-    return request<HelpRequestAcceptancePage>(`/help-requests/accepted${query}`, {
-      token,
-    })
+    return request<HelpRequestAcceptancePage>(
+      `/help-requests/accepted${query}`,
+      {
+        token,
+      }
+    )
   }
 
   acceptHelpRequest(

@@ -48,18 +48,21 @@ function AvailabilityScreen() {
   const serverJobs = jobs.filter((j) => j.server === server)
 
   const handleToggle = (character: Character) => {
-    const existing = availabilities.find(
-      (a) => a.characterId === character.id
-    )
+    const existing = availabilities.find((a) => a.characterId === character.id)
     if (existing) {
       void removeAvailability(character.id)
     } else {
-      // Purposes are required — default to all of them (like free:true is
-      // already the default) rather than blocking activation until the
-      // user picks one; they narrow it down right after if they want to.
+      // Purposes are required — default to every "helping" one (like
+      // free:true is already the default) rather than blocking activation
+      // until the user picks one; they narrow it down right after. Only the
+      // offer side of PL / passage: both sides can't be checked together
+      // (see withoutConflictingPurposes), and this is an app to help.
       // Every resulting group needs at least one tag too (see
       // AvailabilityInput.tagsByGroup) — default to "Tous" for each,
       // mirroring the same "broadest default, narrow down after" idea.
+      const purposes = AVAILABILITY_PURPOSES.map((p) => p.value).filter(
+        (p) => p !== "pl_recherche" && p !== "passage_recherche"
+      )
       const tagsByGroup = Object.fromEntries(
         TAG_GROUPS.map((group) => [group, ["Tous"]])
       ) as Record<TagGroup, string[]>
@@ -67,7 +70,7 @@ function AvailabilityScreen() {
         characterId: character.id,
         free: true,
         price: null,
-        purposes: AVAILABILITY_PURPOSES.map((p) => p.value),
+        purposes,
         tagsByGroup,
       })
     }

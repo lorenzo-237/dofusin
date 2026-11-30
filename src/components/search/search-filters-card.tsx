@@ -1,9 +1,9 @@
 import { ClassSelect } from "@/components/shared/class-select"
 import { MultiCategoryPicker } from "@/components/shared/multi-category-picker"
 import { ServerSelect } from "@/components/shared/server-select"
-import { TagPickerDialog } from "@/components/shared/tag-picker-dialog"
+import { PurposeDetailPicker } from "@/components/shared/purpose-detail-picker"
 import { Input } from "@/components/ui/input"
-import { AVAILABILITY_PURPOSES, tagGroup } from "@/lib/game-data"
+import { AVAILABILITY_PURPOSES } from "@/lib/game-data"
 import { cn } from "@/lib/utils"
 import type { SearchFilters } from "@/lib/types"
 
@@ -12,13 +12,17 @@ interface SearchFiltersCardProps {
   onChange: (patch: Partial<SearchFilters>) => void
 }
 
-const PRICE_FILTERS: { value: SearchFilters["priceFilter"]; label: string }[] = [
-  { value: "any", label: "Tous" },
-  { value: "free", label: "Gratuit" },
-  { value: "max", label: "Payant jusqu'à" },
-]
+const PRICE_FILTERS: { value: SearchFilters["priceFilter"]; label: string }[] =
+  [
+    { value: "any", label: "Tous" },
+    { value: "free", label: "Gratuit" },
+    { value: "max", label: "Payant jusqu'à" },
+  ]
 
-export function SearchFiltersCard({ filters, onChange }: SearchFiltersCardProps) {
+export function SearchFiltersCard({
+  filters,
+  onChange,
+}: SearchFiltersCardProps) {
   return (
     <div className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-4">
       <ServerSelect
@@ -42,7 +46,7 @@ export function SearchFiltersCard({ filters, onChange }: SearchFiltersCardProps)
 
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-semibold text-muted-foreground">
-          Motifs de dispo — au moins un requis
+          Joueurs dispo pour — au moins un motif
         </span>
         <MultiCategoryPicker
           options={AVAILABILITY_PURPOSES}
@@ -52,16 +56,25 @@ export function SearchFiltersCard({ filters, onChange }: SearchFiltersCardProps)
       </div>
 
       {filters.purposes.length === 1 ? (
-        <TagPickerDialog
-          group={tagGroup(filters.purposes[0])}
-          value={filters.tags}
-          triggerLabel={
-            filters.tags.length > 0
-              ? `Tags : ${filters.tags.join(", ")}`
-              : "Affiner par tag (optionnel)"
-          }
-          onValueChange={(tags) => onChange({ tags })}
-        />
+        <div className="rounded-xl border border-border bg-background p-2.5">
+          <PurposeDetailPicker
+            key={filters.purposes[0]}
+            purpose={filters.purposes[0]}
+            voice="search"
+            // Supply-sorted: suggest what helpers actually have, so a pick
+            // yields results.
+            sort="usage"
+            // "Tous" as a search filter would only match helpers who picked
+            // "Tous" themselves — no filter already means "anything".
+            showSystem={false}
+            value={filters.tags}
+            onValueChange={(tags) => onChange({ tags })}
+          />
+        </div>
+      ) : filters.purposes.length > 1 ? (
+        <p className="text-xs text-muted-foreground">
+          Choisis un seul motif pour pouvoir préciser ta recherche.
+        </p>
       ) : null}
 
       <div className="flex flex-col gap-1.5">

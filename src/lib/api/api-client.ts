@@ -21,8 +21,8 @@ import type {
   Profile,
   PublicProfile,
   SearchFilters,
-  TagGroup,
-  TagSuggestion,
+  TagPage,
+  TagQuery,
 } from "@/lib/types"
 
 export class ApiError extends Error {
@@ -104,15 +104,11 @@ export interface ApiClient {
     filters: SearchFilters
   ): Promise<HelperSearchResult[]>
 
-  // Autocomplete for the community tag dictionary (see TagSuggestion) —
-  // used by the "pick/add tags" modal wherever a tag group is relevant
-  // (dispo, Recherche, création de demande). `query` empty/blank returns
-  // the group's most relevant suggestions (system tag pinned first).
-  searchTags(
-    token: string,
-    group: TagGroup,
-    query: string
-  ): Promise<TagSuggestion[]>
+  // Paginated suggestions from the community tag dictionary (see
+  // TagSuggestion) — used by PurposeDetailPicker wherever a tag group is
+  // relevant (dispo, Recherche, création de demande). System tag pinned
+  // first on page 1, then by popularity (see TagSort).
+  searchTags(token: string, query: TagQuery): Promise<TagPage>
 
   // Server + job are both required (see JobSearchFilters) — unlike
   // searchHelpers there's no "browse everything" mode, you look up one
@@ -127,7 +123,10 @@ export interface ApiClient {
   // methods are both the mutation path (create/accept/decline/validate/
   // dispute) and the catch-up path for whatever a WS push might have
   // missed while offline.
-  createHelpRequest(token: string, input: HelpRequestInput): Promise<HelpRequest>
+  createHelpRequest(
+    token: string,
+    input: HelpRequestInput
+  ): Promise<HelpRequest>
   getIncomingHelpRequests(token: string): Promise<HelpRequest[]>
   // Cursor-paginated (see HelpRequestPage) — cursor omitted fetches the
   // first page.
@@ -182,7 +181,11 @@ export interface ApiClient {
   // method here: nothing in this app reads reports back yet, only an admin
   // backoffice will eventually (see dofusin-api's
   // docs/reports-and-moderation-roadmap.md).
-  reportUser(token: string, targetUserId: string, message: string): Promise<void>
+  reportUser(
+    token: string,
+    targetUserId: string,
+    message: string
+  ): Promise<void>
 
   // Free-text contact form (Paramètres screen) — read only via dofusin-page's
   // /admin dashboard, no in-app reading/reply flow.

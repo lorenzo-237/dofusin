@@ -252,8 +252,100 @@ const PAIRED_PURPOSE: Record<AvailabilityPurpose, AvailabilityPurpose> = {
   autre: "autre",
 }
 
-export function pairedPurpose(purpose: AvailabilityPurpose): AvailabilityPurpose {
+export function pairedPurpose(
+  purpose: AvailabilityPurpose
+): AvailabilityPurpose {
   return PAIRED_PURPOSE[purpose]
+}
+
+// A dispo is either the strong or the weak side of PL / passage, never
+// both — mirrors dofusin-api's availabilityInputSchema refine. The
+// asymmetric purposes are exactly those whose pair isn't themselves.
+export function hasConflictingPurposes(
+  purposes: AvailabilityPurpose[]
+): boolean {
+  return purposes.some(
+    (purpose) =>
+      pairedPurpose(purpose) !== purpose &&
+      purposes.includes(pairedPurpose(purpose))
+  )
+}
+
+// For a chip row's onValueChange: a newly checked purpose unchecks its
+// opposite side ("Propose du PL" replaces "Cherche du PL"), so the user
+// never hits the server-side rejection above.
+export function withoutConflictingPurposes(
+  previous: AvailabilityPurpose[],
+  next: AvailabilityPurpose[]
+): AvailabilityPurpose[] {
+  const added = next.filter((purpose) => !previous.includes(purpose))
+  return next.filter(
+    (purpose) =>
+      !added.some(
+        (addedPurpose) =>
+          addedPurpose !== purpose && pairedPurpose(addedPurpose) === purpose
+      )
+  )
+}
+
+// On-screen wording for a purpose's tag picker — "tag" is never shown to
+// users. Per purpose, not per TagGroup: "propose"/"cherche" read
+// differently even though they share one dictionary. `self` is the
+// player's own voice (their dispo, or the motif of their help request);
+// `search` is someone browsing helpers who declared that purpose.
+// `allLabel` replaces the reserved "Tous" tag's label on display only.
+export const PURPOSE_COPY: Record<
+  AvailabilityPurpose,
+  { self: string; search: string; allLabel: string; placeholder: string }
+> = {
+  quete: {
+    self: "Quelles quêtes ?",
+    search: "Pour quelle quête ?",
+    allLabel: "Toutes les quêtes",
+    placeholder: "Rechercher une quête…",
+  },
+  farm: {
+    self: "Que farmes-tu ?",
+    search: "Pour quel farm ?",
+    allLabel: "N'importe quoi",
+    placeholder: "Rechercher un farm…",
+  },
+  donjon_equipe: {
+    self: "Quels donjons ?",
+    search: "Pour quel donjon ?",
+    allLabel: "Tous les donjons",
+    placeholder: "Rechercher un donjon…",
+  },
+  pl_offre: {
+    self: "Où proposes-tu du PL ?",
+    search: "Quel PL cherches-tu ?",
+    allLabel: "Partout",
+    placeholder: "Rechercher une zone ou un donjon…",
+  },
+  pl_recherche: {
+    self: "Où cherches-tu du PL ?",
+    search: "Pour quel PL ?",
+    allLabel: "Peu importe",
+    placeholder: "Rechercher une zone ou un donjon…",
+  },
+  passage_offre: {
+    self: "Quels donjons fais-tu passer ?",
+    search: "Quel donjon veux-tu passer ?",
+    allLabel: "Tous les donjons",
+    placeholder: "Rechercher un donjon…",
+  },
+  passage_recherche: {
+    self: "Quel donjon veux-tu passer ?",
+    search: "Pour quel donjon ?",
+    allLabel: "Peu importe",
+    placeholder: "Rechercher un donjon…",
+  },
+  autre: {
+    self: "Précise",
+    search: "Préciser",
+    allLabel: "Tout",
+    placeholder: "Rechercher…",
+  },
 }
 
 export function purposeLabel(purpose: string): string {
@@ -291,13 +383,4 @@ const TAG_GROUP_BY_PURPOSE: Record<AvailabilityPurpose, TagGroup> = {
 
 export function tagGroup(purpose: AvailabilityPurpose): TagGroup {
   return TAG_GROUP_BY_PURPOSE[purpose]
-}
-
-export const TAG_GROUP_LABELS: Record<TagGroup, string> = {
-  quete: "Quête",
-  farm: "Farm",
-  donjon_equipe: "Donjon en équipe",
-  pl: "PL",
-  passage: "Passage de donjon",
-  autre: "Autre",
 }

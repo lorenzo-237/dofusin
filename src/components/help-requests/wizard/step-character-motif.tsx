@@ -1,15 +1,15 @@
 import { useHelpRequestWizard } from "@/components/help-requests/wizard/help-request-wizard-context"
 import { WizardShell } from "@/components/help-requests/wizard/wizard-shell"
-import { TagPickerDialog } from "@/components/shared/tag-picker-dialog"
-import { AVAILABILITY_PURPOSES, tagGroup } from "@/lib/game-data"
+import { PurposeDetailPicker } from "@/components/shared/purpose-detail-picker"
+import { AVAILABILITY_PURPOSES } from "@/lib/game-data"
 import { cn } from "@/lib/utils"
 
 /**
  * Step 2 (Personnage) — motif doubles as the notification filter (only
  * helpers with a matching purpose in their own dispo get notified, see
- * docs/availability-and-search.md côté dofusin-api). The single chosen tag
- * replaces the old free-text field entirely — both the "why" shown in
- * history and part of the notification filter.
+ * docs/availability-and-search.md côté dofusin-api). The single chosen
+ * précision replaces the old free-text field entirely — both the "why"
+ * shown in history and part of the notification filter.
  */
 export function StepCharacterMotif() {
   const { motifCategory, setMotifCategory, targetTags, setTargetTags } =
@@ -46,17 +46,20 @@ export function StepCharacterMotif() {
           )
         })}
       </div>
-      <TagPickerDialog
-        group={tagGroup(motifCategory)}
-        value={targetTags}
-        singleSelect
-        triggerLabel={
-          targetTags.length > 0
-            ? `Tag : ${targetTags[0]}`
-            : "Choisir un tag (ex : Bouftou Royal)"
-        }
-        onValueChange={setTargetTags}
-      />
+      <div className="rounded-xl border border-border bg-background p-2.5">
+        <PurposeDetailPicker
+          key={motifCategory}
+          purpose={motifCategory}
+          voice="self"
+          // Supply-sorted, like Recherche: suggest what helpers actually
+          // declared, so the request reaches someone.
+          sort="usage"
+          singleSelect
+          allowCreate
+          value={targetTags}
+          onValueChange={setTargetTags}
+        />
+      </div>
     </WizardShell>
   )
 }
